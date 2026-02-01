@@ -1,0 +1,622 @@
+.. _modeli:
+
+Креирање модела машинског учења
+================================
+
+
+sklearn.neighbors.KNeighborsClassifier
+------------------------
+
+Креирање модела машинског учења почињемо једним од једноставнијих алгоритама машинског учења – *KNeighborsClassifier*, из библиотеке **scikit-learn**. Овај алгоритам припада групи алгоритама познатих као :math:`k`-најближих суседа, *k-nearest neighbors* или *KNN*. Алгоритам користи податке за тренирање како би нове податке класификовао на основу сличности са подацима из скупа за тренирање. Функционише по принципу проналажења :math:`k` најближих примера у скупу података за обуку (који су већ класификовани) и затим одређује којој класи припада нови, не класификовани податак. Неке од предности овог алгоритма су: Додати референцу ($$)
+
+* Једноставно разумевање и имплементација: основни концепт алгоритма је веома једноставан за разумевање па је могуће и имплементирати га поприлично једноставно.
+* Флексибилност: може се користити и за класификационе и за проблеме типа регресије (мада га је боље користити при класификацији).
+* Веома брзо тренирање: тренирање код овог алгоритма је изузетно брзо из разлога што тренирања, заправо, и нема. Главни корак који се предузима приликом фазе тренирања овог алгоритма је чување скупа за тренирање како би се нови улази могли класификовати.
+
+Као што се из неких предности овог алгоритма може приметити, он има и одређени број мана:
+
+* Спор при раду са великим скуповима података: за разлику од неких других алгоритама код којих је резултат тренирања математичка формула по којој ће се радити предикција, код овог алгоритма се, услед непостојања тренирања, при сваком позиву предикције пролази кроз цео скуп података како би се одредио скуп најближих суседа.
+* Осетљивост на избор параметра :math:`k`: параметар :math:`k` представља посебну врсту параметара званих хипер параметри. Ове параметре алгоритам није у стању да научи приликом процеса тренирања већ их морамо задати пре самог позива тренирања. На основу тога, код овог алгоритма параметар :math:`k` игра важну улогу јер различите вредности овог параметра могу значајно утицати на перформансе алгоритма.
+
+Пре него што покажемо начин коришћења библиотеке и алгоритма треба учитати податке. Овог пута приказаћемо линије кода, а за сваки наредни алгоритам сматраћемо да је овај корак већ извршен.
+
+.. code-block:: python
+    :linenos:
+
+    import pandas as pd
+
+    # Load train data
+    data = pd.read_csv('../data/ml/hotel_reservations_train.csv')
+    X_train = data.drop('booking_status', axis=1)
+    y_train = data['booking_status']
+
+    # Load test data
+    data = pd.read_csv('../data/ml/hotel_reservations_test.csv')
+    X_test = data.drop('booking_status', axis=1)
+    y_test = data['booking_status']
+
+Креирање модела машинског учења користећи описани алгоритам могуће је извести на једноставан начин коришћењем библиотеке **scikit-learn** на следећи начин. Полазимо од укључивања *KNeighborsClassifier* класе која имплементира описани алгоритам. Затим, креирамо инстанцу класе KNeighborsClassifier са одговарајућим параметрима (у нашем случају одлучујемо се да користимо подразумеване, тј. *default* параметре).
+
+.. code-block:: python
+    :linenos:
+
+    from sklearn.neighbors import KNeighborsClassifier
+
+    clf = KNeighborsClassifier(
+        n_neighbors=5,          # Number of neighbors to use
+        weights='uniform',      # Weight function used in prediction
+        algorithm='auto',       # Algorithm used to compute the nearest neighbors
+        leaf_size=30,           # Leaf size passed to BallTree or KDTree algorithm
+        p=2,                    # Euclidean distance
+        metric='minkowski',     # Distance metric to use
+        metric_params=None,     # Additional keyword arguments for the metric function
+        n_jobs=None             # Number of parallel jobs to run for neighbors search
+    )
+
+    clf.fit(X_train, y_train)
+
+    predictions_knn = clf.predict(X_test)
+
+Од параметара које прослеђујемо приликом креирања објекта издвајамо:
+
+* n_neighbors: описани параметар :math:`k`
+* algorithm: алгоритам који се користи како би се прерачунали најближи суседи. Прослеђена вредност означава да ће алгоритам сам покушати да користи најоптималнији алгоритам у односу на податке са којима ради.
+* :math:`p`: параметар који се користи заједно са minkowski метриком и означава са којом дистанцом алгоритам ради. Прослеђена вредност означава Еуклидско растојање.
+
+Следећи корак је позив методе ``fit()`` са прослеђеним променљивама и ознаком како би се спровело „тренирање“ модела.
+ 
+Као резултат ове функције имамо модел који можемо користити за предикцију позивом функције ``predict`` са прослеђеним променљивама (енг. *features*) за које желимо да знамо да ли је корисник отказао резервацију или не.
+
+**Анализа метрика добијеног модела**
+
+Како би били у могућности да израчунамо одговарајуће класификационе метрике, први корак који предузимамо је укључивање одговарајућих метода библиотеке **scikit-learn**. Матрицу конфузије можемо визуелно приказати на основу добијене предикције.
+
+.. code-block:: python
+    :linenos:
+
+    from sklearn.metrics import classification_report, confusion_matrix
+    from sklearn.metrics import accuracy_score
+    from sklearn.metrics import precision_score
+    from sklearn.metrics import recall_score
+    from sklearn.metrics import f1_score
+    from sklearn.metrics import roc_auc_score
+    from sklearn.metrics import roc_curve
+    from sklearn.metrics import balanced_accuracy_score
+
+    # Compute the confusion matrix
+    cm = confusion_matrix(y_test, predictions_knn)
+
+    # Plot the confusion matrix
+    fig, ax = plt.subplots(figsize=(8, 8))
+    sns.heatmap(cm, annot=True, fmt='d', cmap='Blues', ax=ax)
+    ax.set_xlabel('Predicted labels')
+    ax.set_ylabel('True labels')
+    ax.set_title('Confusion Matrix')
+    plt.savefig('../reports/images/confusion_matrix_knn.png')
+    plt.show()
+ 
+.. figure:: images/confusion_matrix_knn.png
+
+    Матрица конфузије модела добијеног на основу најближих суседа.
+
+Са дате матрице конфузије закључујемо да је наш модел солидан број записа класификовао на исправан начин и да нема превише грешака. Ово међутим проверавамо одговарајућим метрикама које се могу добити на основу ове матрице конфузије. Следећи код je коришћен како би се одштампале метрике и нацртао график *ROC* криве.
+
+.. code-block:: python
+    :linenos:
+
+    # Compute the classification report
+    cr = classification_report(y_test, predictions_knn)
+    print(cr)
+
+    # Compute the accuracy score
+    accuracy = accuracy_score(y_test, predictions_knn)
+    print(f'Accuracy: {accuracy:.2f}')
+
+    # Compute the precision score
+    precision = precision_score(y_test, predictions_knn, average='weighted')
+    print(f'Precision: {precision:.2f}')
+
+    # Compute the recall score
+    recall = recall_score(y_test, predictions_knn, average='weighted')
+    print(f'Recall: {recall:.2f}')
+
+    # Compute the F1 score
+    f1 = f1_score(y_test, predictions_knn, average='weighted')
+    print(f'F1 Score: {f1:.2f}')
+
+    # Compute the balanced accuracy score
+    balanced_accuracy = balanced_accuracy_score(y_test, predictions_knn)
+    print(f'Balanced Accuracy: {balanced_accuracy:.2f}')
+
+    # Compute the ROC AUC score
+    roc_auc = roc_auc_score(y_test, predictions_knn, average='weighted', multi_class='ovr')
+    print(f'ROC AUC: {roc_auc:.2f}')
+
+    # Compute the ROC curve
+    fpr = dict()
+    tpr = dict()
+    roc_auc = dict()
+    n_classes = 2
+    for i in range(n_classes):
+        fpr[i], tpr[i], _ = roc_curve(y_test, predictions_knn)
+        roc_auc[i] = roc_auc_score(y_test, predictions_knn)
+
+
+.. list-table:: Класификациони извештај
+  :widths: 25 25 25 25 25
+  :header-rows: 1
+  :stub-columns: 1
+
+  * - 
+    - precision
+    - recall
+    - f1-score
+    - support
+  * - 0
+    - 0.82
+    - 0.88
+    - 0.85
+    - 4256
+  * - 1
+    - 0.73
+    - 0.62
+    - 0.67
+    - 2140
+  * - 
+    -
+    -
+    -
+    -
+  * - accuracy
+    - 
+    -
+    - 0.79
+    - 6396
+  * - macro avg
+    - 0.77
+    - 0.75
+    - 0.76
+    - 6396
+  * - weighted avg
+    - 0.79
+    - 0.79
+    - 0.79
+    - 6396
+
+Главна разлика између classification_report и одвојених метрика као што су accuracy_score или precision_score (из scikit-learn) је у обиму и детаљима резултата:
+
+classification_report:
+
+* Ова функција пружа свеобухватан преглед учинка класификације. Враћа:
+* Прецизност, Поновљеност, F1-скор за сваку класу посебно.
+* Макро и пондерисане просеке ових метрика у свим класама.
+* Подршку (број узорака) по класи.
+
+precision_score, recall_score...:
+
+* Ово су појединачне метрике израчунате одвојено:
+* accuracy_score враћа укупну тачност (тачна предвиђања / укупна предвиђања).
+* precision_score враћа метрику прецизности, али морате експлицитно дефинисати усредњавање (average='binary', 'micro', 'macro', 'weighted').
+
+.. code-block:: none
+
+    Accuracy: 0.79
+    Precision: 0.79
+    Recall: 0.79
+    F1 Score: 0.79
+    Balanced Accuracy: 0.75
+    ROC AUC: 0.75
+
+.. code-block:: python
+    :linenos:
+
+    # Plot the ROC curve
+    fig, ax = plt.subplots(figsize=(8, 8))
+    for i in range(n_classes):
+        ax.plot(fpr[i], tpr[i], label='ROC curve (area = %0.2f)' % roc_auc[i])
+
+    ax.plot([0, 1], [0, 1], 'k--')
+    ax.set_xlim([0.0, 1.0])
+    ax.set_ylim([0.0, 1.05])
+    ax.set_xlabel('False Positive Rate')
+    ax.set_ylabel('True Positive Rate')
+    ax.set_title('Receiver Operating Characteristic (ROC) Curve')
+    ax.legend(loc='lower right')
+    plt.savefig('../reports/images/roc_curve_knn.png')
+    plt.show()
+
+.. figure:: images/roc_curve_knn.png
+
+    Приказ ROC криве за предикцију моделом најближих суседа.
+
+График изнад интерпретирамо на начин да креирани модел има солидан однос између лажно позитивних и стварно позитивних предикција. Сива испрекидана линија на графику представља средину, односно површину 0.5 испод криве. Модели који имају дијаграм слични сивој испрекиданој линији довољно су добри колико и бацање новчића приликом бинарне класификације. Идеални случај површине испод криве износи 1 али би то био индикатор на преучен модел. У нашем случају, модел је приближно на средини.
+
+**Скалирање података пре тренирања модела**
+
+Скалирање података у великом броју случајева може унапредити перформансе модела. У претходним секцијама приметили смо да обележја нашег скупа података немају сличне распоне па тако имамо доста обележја чија је вредност око нуле, док постоје и она чија је просечна вредност 200+. Обзиром да радимо са алгоритмом најближих суседа сматрамо да је адекватно довести обележја на сличан распон и поновити тренирање. За ове потребе, искористићемо неколико врста scaler-а из библиотеке *scikit-learn* и упоредити који scaler има најбољи утицај на наше податке.
+За скалирање података коришћени су следећи приступи: *StandardScaler*, *MinMaxScaler*, *MaxAbsScaler* и *RobustScaler*. Опис или референца $$
+
+DOMACI: Направити Пајтон скрипту која ће у петљи применити сваки од поменутих приступа и приказати ROC криву. Да ли су се резултати побољшали?
+Решење је дато ту и ту $$
+
+sklearn.linear_model.LogisticRegression
+------------------------
+
+У овом одељку рада, користићемо један од класичних и често коришћених алгоритама машинског учења за бинарну и вишекласну класификацију  - логистичку регресију. Овај алгоритам, који је имплементиран кроз *LogisticRegression* класу из библиотеке *scikit-learn*, представља алгоритам који је једноставан за имплементацију и интерпретацију, а уједно пружа и солидне резултате у класификацији.
+
+Логистичка регресија је линеаран модел који се користи за процену вероватноће да одређени улаз припада једној од могућих класа. Функционише тако што користи логистичку функцију како би се предвиђања ограничила на опсег измећу 0 и 1, што је корисно када радимо са вероватноћама. Предности логистичке регресије укључују једноставност интерпретације коефицијената и могућност примене на бинарне и вишекласне проблеме. Недостатак може бити ограничена способност модела да добро ради са комплексним, нелинеарним односима у подацима, због чега  логистичка регресија често даје боље резултате када се подаци трансформишу или користе у комбинацији са нелинеарним функцијама.
+
+Да бисмо креирали модел логистичке регресије, користимо *LogisticRegression* класу из *scikit-learn* библиотеке. У овом слушају, одлучили смо се за коришћење *L2* регуларизације, што је стандардна поставка која помаже у спречавању прекомерног прилагођавања модела на скуп за обуку.
+
+.. code-block:: python
+    :linenos:
+
+    # Make Logistic Regression model
+    from sklearn.linear_model import LogisticRegression
+
+    model_lr = LogisticRegression(penalty='l2', dual=False, tol=0.0001, C=1.0, fit_intercept=True,
+                                intercept_scaling=1, class_weight=None, random_state=42, solver='lbfgs',
+                                max_iter=1000, multi_class='auto', verbose=0, warm_start=False, n_jobs=None,
+                                l1_ratio=None)
+
+    # Train model
+    model_lr.fit(X_train, y_train)
+
+    # Use predict method on test data
+    y_pred_lr = model_lr.predict(X_test)
+
+Изнад наведени код, креира инстанцу модела логистичке регресије са стандардним параметрима и затим тренира модел користећи скуп за обуку *X_train* и  *y_train*. Након што смо обучили модел, користимо методу ``predict`` да бисмо класификовали податке из скупа за тестирање. 
+
+**Анализа метрика добијеног модела**
+
+Затим, евалуирамо перформансе модела користећи различите метрике класификације које су у претходним секцијама детаљније описане. На основу добијене тачности модела, можемо да кажемо да је модел исправно класификовао 80% узорака из скупа за тестирање. Ово је генерално добар резултат, али може зависити и од баланса класа у скупу података. Приказане резултате у наставку проверити користећи сличан приступ и кôд као у потсекцији изнад. 
+
+.. code-block:: none
+
+    Accuracy: 0.80
+    Precision: 0.79
+    Recall: 0.80
+    F1 Score: 0.79
+    Balanced Accuracy: 0.76
+    ROC AUC: 0.76
+
+.. figure:: images/roc_curve_lr.png
+
+    Приказ ROC криве модела добијеног помоћу логистичке регресије.
+
+.. figure:: images/confusion_matrix_lr.png
+
+    Матрица конфузије модела добијеног помоћу логистичке регресије.
+
+.. list-table:: Класификациони извештај
+  :widths: 25 25 25 25 25
+  :header-rows: 1
+  :stub-columns: 1
+
+  * - 
+    - precision
+    - recall
+    - f1-score
+    - support
+  * - 0
+    - 0.82
+    - 0.89
+    - 0.85
+    - 4256
+  * - 1
+    - 0.74
+    - 0.62
+    - 0.68
+    - 2140
+  * - 
+    -
+    -
+    -
+    -
+  * - accuracy
+    - 
+    -
+    - 0.80
+    - 6396
+  * - macro avg
+    - 0.78
+    - 0.76
+    - 0.76
+    - 6396
+  * - weighted avg
+    - 0.79
+    - 0.80
+    - 0.79
+    - 6396
+
+sklearn.neural_network.MLPClassifier
+------------------------
+
+*MLPClassifier* из библиотеке *sklearn.neural_network* представља имплементацију вишеслојног перцептрона (*Multi-Layer Perceptron - MLP*), који је део шире категорије вештачких неуронских мрежа. *MLP* се корити за решавање проблема класификације применом више слојева перцептрона, који су повезани један за другим, стварајући хијерархијску структуру. Сваки перцептрон, односно неурон, прима улазне податке, обрађује их кроз своје активационе функције, и прослеђује излаз следећем слоју неурона или крајњем излазу.
+
+Следећи кораци приказују како се креира модел, тренира, врши предикција, и анализира излаз користећи *MLPClassifier*.
+
+Као и код претходних модела, први корак је креирање инстанце *MLPClassifier*-a. У овом примеру, користимо основне хиперпараметре, али ови параметри могу бити прилагођени специфичним потребама. Можда слика мреже $$.
+
+.. code-block:: python
+    :linenos:
+
+    from sklearn.preprocessing import StandardScaler
+    from sklearn.neural_network import MLPClassifier
+
+    # Scale the training and test sets
+    X_train_scaled = StandardScaler().fit_transform(X_train)
+    X_test_scaled = StandardScaler().transform(X_test)
+
+    # Make model
+    model_mlp = MLPClassifier(
+        hidden_layer_sizes=(100, 100, 100),
+        activation='relu',
+        solver='adam',
+        alpha=0.0001,
+        batch_size='auto',
+        learning_rate='constant',
+        learning_rate_init=0.001,
+        power_t=0.5,
+        max_iter=1000,
+        shuffle=True,
+        random_state=42,
+        tol=0.0001,
+        verbose=False,
+        warm_start=False,
+        momentum=0.9,
+        nesterovs_momentum=True,
+        early_stopping=False,
+        validation_fraction=0.1,
+        beta_1=0.9,
+        beta_2=0.999,
+        epsilon=1e-08,
+        n_iter_no_change=10,
+        max_fun=15000
+    )
+
+    # Train model
+    model_mlp.fit(X_train_scaled, y_train)
+
+    # Use predict method on test data
+    y_pred_mlp = model_mlp.predict(X_test_scaled)
+
+У наставку су приказани класификациони извештај, матрица конфузије и *ROC* крива модела за стандардно скалирање података.
+
+.. list-table:: Класификациони извештај
+  :widths: 25 25 25 25 25
+  :header-rows: 1
+  :stub-columns: 1
+
+  * - 
+    - precision
+    - recall
+    - f1-score
+    - support
+  * - 0
+    - 0.88
+    - 0.90
+    - 0.89
+    - 4256
+  * - 1
+    - 0.79
+    - 0.77
+    - 0.78
+    - 2140
+  * - 
+    -
+    -
+    -
+    -
+  * - accuracy
+    - 
+    -
+    - 0.86
+    - 6396
+  * - macro avg
+    - 0.84
+    - 0.83
+    - 0.84
+    - 6396
+  * - weighted avg
+    - 0.85
+    - 0.86
+    - 0.85
+    - 6396
+
+.. figure:: images/confusion_matrix_mlp_scaled_standard.png
+
+    Матрица конфузије модела добијеног помоћу неуронских мреже (стандардно скалирање података).
+
+
+.. figure:: images/roc_curve_mlp_scaled_standard.png
+
+    *ROC* крива модела (стандардно скалирање података).
+
+На основу добијених резултата, модел показује солидне перформансе са тачношћу од 86%. Међутим, нешто ниже вредности за избалансирану тачност и *ROC AUC* указују на то да модел можда не разликује довољно добро између различитих класа, али разлике су незнатне и могу се занемарити.
+
+Домаћи. Проверити резултате када се користи неки други приступ за скалирање података $$.
+
+
+sklearn.neural_network.RandomForestClassifier
+------------------------
+
+Следећи алгоритам који ћемо користити за креирање модела машинског учења је *RandomForestClassifier*, такође из библиотеке *Scikit-Learn*. Овај алгоритам представља моћан ансамбл метод који комбинује велики број стабала одлучивања, сваки од њих трениран на различитим подскуповима оригиналног скупа података. Уместо да се ослања на једно стабло, *RandomForestClassifier* прави „шуму“ стабала, где свака одлука о класификацији представља глас једног стабла. Коначна предикција се добија гласањем већине или израчунавањем просека предикције свих стабала, што доводи до тачнијих и стабилнијих резултата.
+
+Овај приступ има две главне предности:
+
+* Смањује ризик од преучавања (енг. *overfitting*): Стабла функционишу независно једно од другог и свако има различит подскуп података и карактеристика.
+* Побољшава робусност и тачност модела: Комбинује више перспектива уместо да се ослања на једно стабло које може бити склоно грешкама или нестабилности.
+
+*RandomForestClassifier* је посебно ефикасан у раду са великим и сложеним скуповима података где једноставнији модели, попут *KNeighborsClassifier*-а, не дају довољно добре резултате. Слично као и код осталих објеката библиотеке *Scikit-Learn*, интерфејс за рад је исти. 
+
+Почињемо од укључивања потребне класе. Затим, креирамо инстанцу дате класе уз прослеђивање потребних параметара. Параметри који се прослеђују приликом креирања инстанце *RandomForestClassifier*-а могу се додатно оптимизовати поступком под називом оптимизација хиперпараметара обзиром да за различите вредности параметара креирани модел може бити доста бољи или лошији. У нашем случају, одлучили смо се за подразумеване параметре. Неки од занимљивих параметара који доста могу утицати на процес тренирања модела су:
+
+* *n_estimators*: представља број стабала одлучивања која представљају „шуму“
+* *max_depth*: максимална дубина до које стабло одлучивања може креирати чворове одлуке. Што је овај параметар већи одлуке ће се доносити коришћењем већег броја поређења. Са друге стране, уколико је овај параметар доста мали одлуке се могу донети са недовољно провера.
+* *criterion*: критеријум по којем се одређује који предиктор је најзначајнији у одређеном чвору одлуке.
+* *random_state*: сид за генерисање насумичних бројева за поделу скупа података и сл. Значајан је за могућност поновног добијања истих резултата.
+
+Следећи корак је позив методе ``fit()`` са прослеђеним променљивама и лабелом како би се извршило „тренирање“ модела.
+ 
+Као резултат ове функције имамо модел који можемо користити за предикцију позивом функције ``predict`` са прослеђеним променљивама (енг. *features*) за које желимо да знамо да ли је корисник отказао резервацију или не.
+
+.. code-block:: python
+    :linenos:
+
+    from sklearn.ensemble import RandomForestClassifier
+
+    # create Random Forest classifier
+    model = RandomForestClassifier(
+      n_estimators=100,                   # Number of trees in the forest
+      criterion='gini',                   # Function to measure the quality of a split
+      max_depth=None,                     # Maximum depth of the tree
+      min_samples_split=2,                # Minimum number of samples required to split an internal node
+      min_samples_leaf=1,                 # Minimum number of samples required to be at a leaf node
+      min_weight_fraction_leaf=0.0,       # Minimum weighted fraction of the sum total of weights
+      max_features='sqrt',                # Number of features to consider when looking for the best split
+      max_leaf_nodes=None,                # Grow trees with max_leaf_nodes in best-first fashion
+      min_impurity_decrease=0.0,          # A node will be split if this split induces a decrease of the impurity greater than or equal to this value
+      bootstrap=True,                     # Whether bootstrap samples are used when building trees
+      oob_score=False,                    # Whether to use out-of-bag samples to estimate the generalization accuracy
+      n_jobs=None,                        # The number of jobs to run in parallel
+      random_state=42,                    # Seed of the pseudo random number generator
+      verbose=1,                          # Controls the verbosity when fitting and predicting
+      warm_start=False,                   # When set to True, reuse the solution of the previous call to fit and add more estimators to the ensemble
+      class_weight=None,                  # Weights associated with classes in the form {class_label: weight}
+      ccp_alpha=0.0,                      # Complexity parameter used for Minimal Cost-Complexity Pruning
+      max_samples=None                    # If bootstrap is True, the number of samples to draw from X to train each base estimator
+    )
+
+    # Fit the model
+    model.fit(X_train, y_train)
+
+    y_pred = model.predict(X_test)
+
+Матрицу конфузије генеришемо како би имали иницијални графички приказ у расподелу како је наш модел класификовао податке.
+
+.. figure:: images/confusion_matrix_rf.png
+
+  Матрица конфузије модела добијеног помоћу *RandomForestClassifier*-а.
+
+Са дате матрице конфузије на скупу података за тестирање видимо да је наш модел направио укупно 685 погрешних класификација од укупно више од 6000 опсервација. Ови бројеви у одговарајућим пољима матрице конфузије наслућују добре резултате наредних метрика. Штампањем извештаја о класификацији имамо увид у додатне податке о моделу као што је тачност модела од 89% и висока вредност осталих метрика.
+
+.. list-table:: Класификациони извештај
+  :widths: 25 25 25 25 25
+  :header-rows: 1
+  :stub-columns: 1
+
+  * - 
+    - precision
+    - recall
+    - f1-score
+    - support
+  * - 0
+    - 0.90
+    - 0.94
+    - 0.92
+    - 4256
+  * - 1
+    - 0.87
+    - 0.80
+    - 0.83
+    - 2140
+  * - 
+    -
+    -
+    -
+    -
+  * - accuracy
+    - 
+    -
+    - 0.89
+    - 6396
+  * - macro avg
+    - 0.89
+    - 0.87
+    - 0.88
+    - 6396
+  * - weighted avg
+    - 0.89
+    - 0.89
+    - 0.89
+    - 6396
+
+
+На основу осталих метрика, као и графика ROC криве закључујемо да се креирани модел показао изузетно добро над добијеним подацима са резултатом од скоро 90% за све метрике што овај модел чини доста добрим.
+
+.. figure:: images/roc_curve_rf.png
+
+  *ROC* крива модела добијеног помоћу *RandomForestClassifier*-а.
+
+
+xgboost.XGBClassifier
+------------------------
+
+*XGBoost (Extreme Gradient Boosting)* je један од најпопуларнијих и најефикаснијих алгоритама за машинско учење, посебно у проблемима класификације и регресије. У овом раду, *XGBoostClassifier* ће бити коришћен за решавање проблема класификације у контексту предвиђања резервација у хотелима. Циљ је да се испита његова ефикасност и способност разликовања различитих класа у скупу података, као и утицај различитих техника скалирања на перформансе модела.
+
+Први корак је креирање модела *XGBoostClassifier*-a, користимо библиотеку xgboost. Прво, истанцирамо *XGBClassifier* објекат, а затим дефинишемо одговарајуће хиперпараметре модела. Подесили смо уобичајене хиперпараметре, који укључују параметре са кода датог испод.
+
+.. code-block:: python
+    :linenos:
+
+    from xgboost import XGBClassifier
+
+    model_xgb = XGBClassifier(
+        max_depth=3,
+        learning_rate=0.1,
+        n_estimators=100,
+        verbosity=1,
+        objective='binary:logistic',
+        booster='gbtree',
+        tree_method='auto',
+        n_jobs=1,
+        gpu_id=-1,
+        gamma=0,
+        min_child_weight=1,
+        max_delta_step=0,
+        subsample=1,
+        colsample_bytree=1,
+        colsample_bylevel=1,
+        colsample_bynode=1,
+        reg_alpha=0,
+        reg_lambda=1,
+        scale_pos_weight=1,
+        base_score=0.5,
+        random_state=42,
+        missing=0, 
+        num_parallel_tree=1,
+        importance_type='gain',
+    )
+
+    # Train model
+    model_xgb.fit(X_train, y_train)
+
+    # Use predict method on test data
+    y_pred_xgb = model_xgb.predict(X_test)
+
+Након што је модел обучен, важно je проценити његове перформансе користећи одговарајуће метрике. У контексту класификационих проблема, користимо наредне метрике дате у резултатима испод.
+
+.. code-block:: none
+
+  Accuracy: 0.85
+  Precision: 0.84
+  Recall: 0.85
+  F1 Score: 0.84
+  Balanced Accuracy: 0.81
+  ROC AUC: 0.81
+
+Из добијених резултата, можемо да закључимо да има високу тачност, конкретно 85%, што сугерише да модел добро генерализује на тест скупу података. Поред тога, такође има и високу прецизност, одзив, F1 скор, балансирану тачност и *ROC AUC* вредност.
+
+Графички приказ перформанси може се постићи цртањем *ROC AUC* криве и приказом матрице конфузије. *ROC AUC* крива даје увид у компромис између стопе лажно позитивних и стопе тачно позитивних класификација, док матрица конфузије даје увид у тачне и погрешне класификације модела за сваку класу.
+
+.. figure:: images/confusion_matrix_xgb.png
+
+    Матрица конфузије модела добијеног помоћу *XGBoost*-а.
+
+
+.. figure:: images/roc_curve_xgb.png
+
+    Приказ ROC криве модела добијеног помоћу *XGBoost*-а.
+
+На горе приказаном извештају, видимо детаљне перформансе класификационог модела за сваку класу засебно, као и укупне метрике.

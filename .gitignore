@@ -1,0 +1,8 @@
+#
+# Ignorisi sve Sphinx generisane fajlove
+#
+html/
+tex/
+epub/
+.vscode/
+notebooks/
