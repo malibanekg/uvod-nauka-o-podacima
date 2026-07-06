@@ -1,0 +1,325 @@
+.. _calory_post_fe_eda:
+
+Истраживачка анализа након креирања нових обележја
+================================================================
+
+Након што смо креирали нова обележја кроз feature engineering, важно је да проверимо:
+
+1. **Дистрибуције нових обележја** – да ли су нормално распоређене или имају изузетке
+2. **Корелације са циљном променљивом** – да ли нова обележја заиста побољшавају предиктивну моћ
+3. **Међусобне корелације** – да ли смо увели мултиколинеарност
+4. **Да ли се signal (веза са Calories_Burned) поправио** након трансформација
+
+Ова анализа ће нам помоћи да разумемо да ли су креирана обележја корисна и да ли треба додатно да их рафинирамо пре изградње модела.
+
+Дистрибуције нових нумеричких обележја
+--------------------------------------
+
+Прво анализирамо како су нова обележја распоређена.
+
+.. code-block:: python
+    :linenos:
+
+    import matplotlib.pyplot as plt
+    import seaborn as sns
+    import numpy as np
+
+    # Листа нових нумеричких обележја
+    new_numeric_features = [
+        "Ex_Level_Workout_Freq",
+        "VO2_Max",
+        "HRR",
+        "Water_Intake_Session_Duration",
+        "Fat_In_Kg",
+        "Session_Duration_Workout_Frequency"
+    ]
+
+    # Креирамо фигуру са подграфицима (2 реда × 3 колоне)
+    fig, axes = plt.subplots(2, 3, figsize=(15, 10))
+    fig.suptitle("Дистрибуције нових обележја", fontsize=16)
+
+    # Равњамо axes низ за лакшу итерацију
+    axes = axes.flatten()
+
+    for idx, feature in enumerate(new_numeric_features):
+        sns.histplot(data=data, x=feature, kde=True, ax=axes[idx])
+        axes[idx].set_title(f"Дистрибуција: {feature}")
+        axes[idx].set_xlabel(feature)
+        axes[idx].set_ylabel("Фреквенција")
+
+    plt.tight_layout()
+    plt.show()
+
+**Шта тражимо:**
+
+- **Нормалну расподелу** (звонаста крива) – добра за линеарну регресију
+- **Outliere** (екстремне вредности) – могу нарушити модел
+- **Асиметрију** (skewness) – неке променљиве можда требају log трансформацију
+
+Дескриптивна статистика нових обележја
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. code-block:: python
+    :linenos:
+
+    # Дескриптивна статистика
+    print("Дескриптивна статистика нових обележја:\n")
+    print(data[new_numeric_features].describe())
+
+    # Провера асиметрије (skewness)
+    print("\nАсиметрија (Skewness):")
+    skewness = data[new_numeric_features].skew()
+    for feature, skew_value in skewness.items():
+        print(f"{feature:35s}: {skew_value:6.3f}")
+
+**Интерпретација skewness:**
+
+- **Skew ≈ 0**: Симетрична дистрибуција (идеално)
+- **Skew > 1 или < -1**: Јака асиметрија (можда потребна трансформација)
+- **0 < Skew < 0.5**: Умерена асиметрија (прихватљиво)
+
+Корелације нових обележја са Calories_Burned
+---------------------------------------------
+
+Сада проверавамо да ли нова обележја заиста побољшавају предвиђање потрошње калорија.
+
+Pearson корелације
+~~~~~~~~~~~~~~~~~~
+
+.. code-block:: python
+    :linenos:
+
+    from scipy import stats
+
+    print("Pearson корелације нових обележја са Calories_Burned:\n")
+    print(f"{'Обележје':<35s} {'Pearson r':<12s} {'p-вредност':<12s} {'Значајност'}")
+    print("-" * 75)
+
+    new_features_with_target = {}
+
+    for feature in new_numeric_features:
+        corr, p_value = stats.pearsonr(data[feature], data["Calories_Burned"])
+        significance = "***" if p_value < 0.001 else "**" if p_value < 0.01 else "*" if p_value < 0.05 else "ns"
+        print(f"{feature:<35s} {corr:>6.3f}       {p_value:>10.4f}  {significance}")
+        new_features_with_target[feature] = corr
+
+    # Поредимо са оригиналним обележјима
+    print("\n" + "="*75)
+    print("Поређење: Оригинална обележја vs Нова обележја")
+    print("="*75)
+
+    original_features = ["Session_Duration", "Experience_Level", "Workout_Frequency",
+                        "Max_BPM", "Avg_BPM", "Resting_BPM", "Fat_Percentage", "Water_Intake"]
+
+    print("\nОригинална обележја:")
+    for feature in original_features:
+        corr, p_value = stats.pearsonr(data[feature], data["Calories_Burned"])
+        significance = "***" if p_value < 0.001 else "**" if p_value < 0.01 else "*" if p_value < 0.05 else "ns"
+        print(f"  {feature:<30s}: r={corr:6.3f}, p={p_value:.4f} {significance}")
+
+**Очекивани увиди:**
+
+- **VO2_Max** и **HRR** би требало да имају јаче корелације од појединачних Max_BPM и Resting_BPM
+- **Session_Duration_Workout_Frequency** комбинује две променљиве и може боље описати укупну активност
+- **Ex_Level_Workout_Freq** би требало да ухвати интеракцију између искуства и фреквенције
+
+Визуелизација односа нових обележја са Calories_Burned
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+.. code-block:: python
+    :linenos:
+
+    # Scatter plotови за нова обележја
+    fig, axes = plt.subplots(2, 3, figsize=(15, 10))
+    fig.suptitle("Односи нових обележја са Calories_Burned", fontsize=16)
+
+    axes = axes.flatten()
+
+    for idx, feature in enumerate(new_numeric_features):
+        sns.scatterplot(data=data, x=feature, y="Calories_Burned",
+                       alpha=0.6, ax=axes[idx])
+
+        # Додајемо регресиону линију
+        sns.regplot(data=data, x=feature, y="Calories_Burned",
+                   scatter=False, color='red', ax=axes[idx])
+
+        # Додајемо корелациони коефицијент у наслов
+        corr, _ = stats.pearsonr(data[feature], data["Calories_Burned"])
+        axes[idx].set_title(f"{feature}\n(r = {corr:.3f})")
+
+    plt.tight_layout()
+    plt.show()
+
+**Шта тражимо:**
+
+- **Јасну линеарну везу** (тачке близу црвене линије)
+- **Позитивну или негативну корелацију** (нагиб линије)
+- **Одсуство екстремних outliera** који би могли да ометају модел
+
+Корелациона матрица: Нова обележја + Calories_Burned
+-----------------------------------------------------
+
+Проверавамо међусобне корелације нових обележја да бисмо открили потенцијалну **мултиколинеарност**.
+
+.. code-block:: python
+    :linenos:
+
+    # Укључујемо нова обележја и циљну променљиву
+    features_to_check = new_numeric_features + ["Calories_Burned"]
+
+    # Рачунамо корелациону матрицу
+    corr_matrix_new = data[features_to_check].corr()
+
+    # Креирамо heatmap
+    plt.figure(figsize=(12, 10))
+    sns.heatmap(corr_matrix_new, annot=True, fmt=".2f",
+                cmap="coolwarm", center=0,
+                square=True, linewidths=0.5,
+                cbar_kws={"shrink": 0.8})
+    plt.title("Корелациона матрица нових обележја и Calories_Burned", fontsize=14)
+    plt.tight_layout()
+    plt.show()
+
+**Интерпретација:**
+
+- **Висока корелација између нових обележја (r > 0.8)**: Може указати на мултиколинеарност
+- **Јака корелација са Calories_Burned (r > 0.5)**: Обележје је корисно за предвиђање
+- **Слаба корелација са Calories_Burned (|r| < 0.1)**: Можда не доприноси много моделу
+
+Провера мултиколинеарности: VIF (Variance Inflation Factor)
+------------------------------------------------------------
+
+VIF је мера која показује колико је варијанса једног предиктора повећана због корелације са другим предикторима.
+
+.. code-block:: python
+    :linenos:
+
+    from statsmodels.stats.outliers_influence import variance_inflation_factor
+
+    # Припремамо податке (само нумеричке променљиве)
+    # Укључујемо И оригинална И нова обележја
+    all_features_for_vif = data.select_dtypes(include=[np.number]).drop(columns=["Calories_Burned"])
+
+    # Рачунамо VIF за сваку променљиву
+    vif_data = pd.DataFrame()
+    vif_data["Обележје"] = all_features_for_vif.columns
+    vif_data["VIF"] = [variance_inflation_factor(all_features_for_vif.values, i)
+                       for i in range(len(all_features_for_vif.columns))]
+
+    # Сортирамо по VIF (опадајуће)
+    vif_data = vif_data.sort_values("VIF", ascending=False)
+
+    print("VIF анализа (Variance Inflation Factor):\n")
+    print(vif_data.to_string(index=False))
+
+    print("\n" + "="*60)
+    print("Интерпретација VIF:")
+    print("  VIF = 1      : Нема корелације са другим предикторима")
+    print("  1 < VIF < 5  : Умерена корелација (прихватљиво)")
+    print("  5 < VIF < 10 : Висока корелација (потенцијални проблем)")
+    print("  VIF > 10     : Веома висока мултиколинеарност (треба уклонити)")
+    print("="*60)
+
+    # Издвајамо обележја са VIF > 10
+    high_vif = vif_data[vif_data["VIF"] > 10]
+    if not high_vif.empty:
+        print("\nОбележја са VIF > 10 (препоручује се уклањање или регуларизација):")
+        print(high_vif.to_string(index=False))
+    else:
+        print("\nНема обележја са екстремно високим VIF вредностима!")
+
+**Шта ради VIF:**
+
+- Рачуна колико се варијанса коефицијента обележја повећава због мултиколинеарности
+- Ако је VIF > 10, обележје је вероватно редундантно и модел може бити нестабилан
+
+Поређење корелација: Пре vs После Feature Engineering
+-----------------------------------------------------
+
+Финално поређење да видимо да ли је signal (веза са Calories_Burned) побољшан.
+
+.. code-block:: python
+    :linenos:
+
+    # Издвајамо најјаче корелације (топ 10)
+    all_features_corr = data.corr()["Calories_Burned"].drop("Calories_Burned").abs()
+    top_10_features = all_features_corr.sort_values(ascending=False).head(10)
+
+    print("Топ 10 обележја са најјачом апсолутном корелацијом са Calories_Burned:\n")
+    for idx, (feature, corr) in enumerate(top_10_features.items(), 1):
+        is_new = "[НОВО]" if feature in new_numeric_features else "[ОРИГИНАЛ]"
+        print(f"{idx:2d}. {feature:<35s} {is_new:12s} r = {corr:.4f}")
+
+**Очекивани резултат:**
+
+Нова обележја попут **VO2_Max**, **HRR**, и **Session_Duration_Workout_Frequency** би требало да буду међу топ 10, што показује да је feature engineering био успешан.
+
+Boxplot анализа нових обележја
+-------------------------------
+
+Проверавамо да ли постоје outlieri који би могли да утичу на модел.
+
+.. code-block:: python
+    :linenos:
+
+    # Boxplotови за нова обележја
+    fig, axes = plt.subplots(2, 3, figsize=(15, 10))
+    fig.suptitle("Boxplot анализа нових обележја (провера outliera)", fontsize=16)
+
+    axes = axes.flatten()
+
+    for idx, feature in enumerate(new_numeric_features):
+        sns.boxplot(data=data, x=feature, ax=axes[idx])
+        axes[idx].set_title(f"{feature}")
+
+    plt.tight_layout()
+    plt.show()
+
+    # Рачунамо број outliera по обележју
+    print("\nБрој outliera по обележју (IQR метода):\n")
+
+    for feature in new_numeric_features:
+        Q1 = data[feature].quantile(0.25)
+        Q3 = data[feature].quantile(0.75)
+        IQR = Q3 - Q1
+        lower_bound = Q1 - 1.5 * IQR
+        upper_bound = Q3 + 1.5 * IQR
+
+        outliers = data[(data[feature] < lower_bound) | (data[feature] > upper_bound)]
+        print(f"  {feature:<35s}: {len(outliers)} outliera ({len(outliers)/len(data)*100:.2f}%)")
+
+**Интерпретација:**
+
+- **Мало outliera (< 5%)**: Прихватљиво, не треба их уклањати
+- **Много outliera (> 10%)**: Можда обележје треба трансформисати (log, sqrt)
+
+Резиме Post-Feature-Engineering анализе
+---------------------------------------
+
+На основу анализа изведених у овом поглављу, можемо закључити:
+
+✓ **Дистрибуције нових обележја:**
+
+  - Идентификовали смо која обележја имају нормалне дистрибуције
+  - Проверили смо skewness и outliere
+  - Одлучили да ли су потребне додатне трансформације
+
+✓ **Корелације са циљном променљивом:**
+
+  - Нова обележја попут VO2_Max, HRR и композитних метрика показују јаче корелације од појединачних оригиналних обележја
+  - Signal (веза са Calories_Burned) је побољшан
+
+✓ **Мултиколинеарност:**
+
+  - VIF анализа открила је која обележја су редундантна
+  - Модели са регуларизацијом (Ridge, Lasso) могу да реше овај проблем
+  - Алтернативно, можемо уклонити обележја са VIF > 10
+
+✓ **Outlieri:**
+
+  - Идентификовали смо колико outliera постоји у новим обележјима
+  - Одлучили да ли их треба уклонити или задржати
+
+**Следећи корак:**
+
+У наредном поглављу ћемо изградити предиктивне моделе користећи **све** обележје (оригинална + нова) и упоредити њихове перформансе.
