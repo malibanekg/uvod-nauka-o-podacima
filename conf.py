@@ -19,8 +19,8 @@
 
 # -- Project information -----------------------------------------------------
 
-project = 'Препроцесирање података - Практикум'
-copyright = '2024-2025, Бранко Арсић'
+project = 'Методе анализе и интерпретације података - практикум'
+copyright = '2025-2026, Бранко Арсић'
 author = 'Бранко Арсић'
 
 # The short X.Y version
@@ -48,6 +48,10 @@ extensions = [
 ]
 
 bibtex_bibfiles = ['refs.bib']
+
+rst_prolog = """
+.. |arrow| unicode:: U+2192 .. RIGHTWARDS ARROW
+"""
 
 #########################################
 # Deo za kastomizaciju fonta za kodove
@@ -93,9 +97,9 @@ master_doc = 'index'
 #
 # This is also used if you do content translation via gettext catalogs.
 # Usually you set "language" from the command line for these cases.
-language = 'sr'
+# language = 'sr'
 
-today = '2025.'
+today = '2026.'
 
 # List of patterns, relative to source directory, that match files and
 # directories to ignore when looking for source files.
@@ -110,8 +114,28 @@ pygments_style = 'sphinx'
 
 # -- Options for HTML output -------------------------------------------------
 
+import os
+import re
+
+def _fix_pageref_serbian(app, exception):
+    """Replaces hardcoded 'page' with 'страна' in generated .tex files."""
+    if app.builder.name != 'latex' or exception:
+        return
+    for fname in os.listdir(app.outdir):
+        if not fname.endswith('.tex'):
+            continue
+        fpath = os.path.join(app.outdir, fname)
+        with open(fpath, encoding='utf-8') as f:
+            content = f.read()
+        fixed = re.sub(r'\(page \\pageref', r'(страна \\pageref', content)
+        if fixed != content:
+            with open(fpath, 'w', encoding='utf-8') as f:
+                f.write(fixed)
+
+
 def setup(app):
     app.add_js_file('copybutton.js')
+    app.connect('build-finished', _fix_pageref_serbian)
 
 # The theme to use for HTML and HTML Help pages.  See the documentation for
 # a list of builtin themes.
@@ -158,21 +182,31 @@ CCBYSAlogo = 'by-sa.svg'
 latex_additional_files = [CCBYSAlogo]
 latex_engine = 'xelatex'
 latex_elements = {
+    'babel': '',
     'fontpkg': r'''
+\setmainlanguage[script=Cyrillic]{serbian}
+
+\usepackage{fontspec}
+\let\eth\relax
 \setmainfont{Liberation Serif}
 \setsansfont{Liberation Sans}
 \setmonofont{FreeMono}
 
-\usepackage[figurename=Слика\,]{caption}
+\usepackage[figurename=Слика\,,labelsep=space]{caption}
 
 \usepackage[left=2cm,right=2cm,top=3cm,bottom=3cm]{geometry}
 ''',
     'preamble': r'''
+\usepackage{etoolbox}
+\AtBeginEnvironment{longtable}{\small}
+\AtBeginEnvironment{tabular}{\small}
+\let\eth\relax
 \usepackage[titles]{tocloft}
 \cftsetpnumwidth {1.25cm}\cftsetrmarg{1.5cm}
 \setlength{\cftchapnumwidth}{0.75cm}
 \setlength{\cftsecindent}{\cftchapnumwidth}
 \setlength{\cftsecnumwidth}{1.25cm}
+\setlength{\headheight}{14.0pt}
 ''',
     'fncychap': r'\usepackage[Bjornstrup]{fncychap}',
     'printindex': r'\footnotesize\raggedright\printindex',
@@ -192,14 +226,15 @@ latex_elements = {
         
         Бранко Арсић
 
-        \textbf{Анализа и тумачење података} \\
+        \textbf{Методе анализе и интерпретације података} \\
         \textbf{Практикум}
 
         \vspace{2cm}
 
         \textit{Рецензенти} \\
-        проф. др Бобан Стојановић \\
-        доц. др Вишња Симић
+        ванредни проф. Младен Николић \\
+        ванредни проф. Вишња Симић \\
+        доцент Богдан Пирковић
 
         \vspace{2cm}
 
@@ -250,7 +285,7 @@ CIP - Каталогизација у публикацији
 004.032.26:[539:519.673(075.8)(076)
 
 АРСИЋ, Бранко, 1978-
-    Анализа и тумачење података : практикум / Бранко Арсић. - 
+    Методе анализе и интерпретације података : практикум / Бранко Арсић. - 
     Крагујевац : Природно-математички факултет, 2023 
     (Ниш : Графика Галеб). - II, 129 стр. : илустр. ; 25 cm
 
@@ -258,7 +293,7 @@ Tiraž 70. - Библиографија: стр. 127-129 и уз текст.
 
 ISBN 978-86-6009-096-8
 
-а) Анализа и тумачење података -- Вежбе
+а) Методе анализе и интерпретације података -- Вежбе
 
 COBISS.SR-ID 117042185
 \end{Verbatim}
@@ -292,13 +327,13 @@ latex_use_modindex = True
 # Grouping the document tree into LaTeX files. List of tuples
 # (source start file, target name, title,
 #  author, documentclass [howto, manual, or own class]).
-latex_documents = [(master_doc, 'obrada-podataka-skripta.tex', 'Анализа и тумачење података - Практикум', 'Бранко Арсић', 'manual', True)]
+latex_documents = [(master_doc, 'obrada-podataka-skripta.tex', 'Методе анализе и интерпретације података - практикум', 'Бранко Арсић', 'manual', True)]
 
 # -- Options for manual page output ------------------------------------------
 
 # One entry per manual page. List of tuples
 # (source start file, name, description, authors, manual section).
-man_pages = [(master_doc, '', 'Анализа и тумачење података - Практикум', [author], 1)]
+man_pages = [(master_doc, '', 'Методе анализе и интерпретације података - Практикум', [author], 1)]
 
 # -- Options for Texinfo output ----------------------------------------------
 
@@ -306,13 +341,13 @@ man_pages = [(master_doc, '', 'Анализа и тумачење податак
 # (source start file, target name, title, author,
 #  dir menu entry, description, category)
 texinfo_documents = [
-    (master_doc, 'DATA', 'Анализа и тумачење података - Практикум', author,
+    (master_doc, 'DATA', 'Методе анализе и интерпретације података - Практикум', author,
      'DATA', 'Практикум', 'Miscellaneous'),
 ]
 
 # Omoguci numref
 numfig = True
-numfig_format={'code-block' : 'Листинг %s', 'figure':'Сл. %s' }
+numfig_format={'code-block': 'Листинг %s', 'table': 'Табела %s', 'figure': 'Сл. %s' }
 
 html_css_files = [
     'css/mystyle.css',
