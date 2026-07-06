@@ -11,8 +11,11 @@
    2-podaci.rst
    3-detalji.rst
    4-veze.rst
-   5-priprema.rst
-   6-anomalije.rst
-   7-metrike.rst
-   8-modeli.rst
-   9-feature-selection.rst
+   5-ciscenje.rst
+   6-podela.rst
+   7-anomalije.rst
+   8-priprema.rst
+   9-iterativna-eda.rst
+   9-metrike.rst
+   10-modeli.rst
+   11-feature-selection.rst
