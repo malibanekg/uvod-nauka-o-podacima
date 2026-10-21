@@ -7,4 +7,6 @@ epub/
 .vscode/
 .ipynb_checkpoints/
 .claude/
+.claude_config/
 reports/
+__pycache__/
