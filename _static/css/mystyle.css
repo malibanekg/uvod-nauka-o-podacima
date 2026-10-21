@@ -2,12 +2,46 @@
     color:red;
 }
 
+/* Привремено обележавање нових/измењених делова текста (само HTML,
+   уклонити класу/role позиве када рецензија буде завршена) */
+.izmena {
+    color: #0000FF;
+}
+
 table.right-align-right-col td:last-child {
     text-align: right
 }
 
+table.left-align-first-col td:first-child,
+table.left-align-first-col th:first-child,
+table.left-align-first-col th.stub,
+table.left-align-first-col th.stub p {
+    text-align: left !important;
+}
+
 .small-table {
     font-size: 0.85em;
+}
+
+/* Центриран опис (caption) испод слика */
+figure figcaption,
+.figure p.caption,
+div.figure p.caption {
+    text-align: center;
+}
+
+/* Центриране табеле (опис/caption theme већ центрира подразумевано) */
+table.docutils {
+    margin-left: auto;
+    margin-right: auto;
+}
+
+/* Опис табеле да изгледа исто као опис слике (theme подразумевано
+   поставља italic/85%/Arial за table caption, а figcaption нема
+   никакво посебно правило, па наслеђује обичан фонт текста) */
+.rst-content table.docutils caption {
+    font: inherit;
+    font-style: normal;
 }
 
 /* Задатак */
@@ -42,4 +76,20 @@ table.right-align-right-col td:last-child {
 .admonition-teorija .admonition-title::before {
     content: "📖 " !important;
     font-family: inherit !important;
+}
+
+/* Uklanja horizontalni scroll i primorava tabelu da stane u širinu kontejnera.
+   Klasa "no-scroll" se dodaje direktno na <table> (preko :class: opcije u
+   RST-u), ne na omotač — ovaj projekat/theme ne umotava tabele u
+   .wy-table-responsive div, pa ni taj selektor nije potreban. */
+table.no-scroll {
+    overflow-x: visible !important;
+    white-space: normal !important;
+}
+
+/* Opciono: omogućava prelom teksta unutar ćelija da tabela ne bi izlazila iz okvira */
+table.no-scroll td,
+table.no-scroll th {
+    word-wrap: break-word;
+    white-space: normal !important;
 }

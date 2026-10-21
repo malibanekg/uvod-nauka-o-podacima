@@ -19,7 +19,7 @@
 
 # -- Project information -----------------------------------------------------
 
-project = 'Методе анализе и интерпретације података - практикум'
+project = 'Увод у науку о подацима'
 copyright = '2025-2026, Бранко Арсић'
 author = 'Бранко Арсић'
 
@@ -51,6 +51,9 @@ bibtex_bibfiles = ['refs.bib']
 
 rst_prolog = """
 .. |arrow| unicode:: U+2192 .. RIGHTWARDS ARROW
+
+.. role:: izmena
+   :class: izmena
 """
 
 #########################################
@@ -114,28 +117,9 @@ pygments_style = 'sphinx'
 
 # -- Options for HTML output -------------------------------------------------
 
-import os
-import re
-
-def _fix_pageref_serbian(app, exception):
-    """Replaces hardcoded 'page' with 'страна' in generated .tex files."""
-    if app.builder.name != 'latex' or exception:
-        return
-    for fname in os.listdir(app.outdir):
-        if not fname.endswith('.tex'):
-            continue
-        fpath = os.path.join(app.outdir, fname)
-        with open(fpath, encoding='utf-8') as f:
-            content = f.read()
-        fixed = re.sub(r'\(page \\pageref', r'(страна \\pageref', content)
-        if fixed != content:
-            with open(fpath, 'w', encoding='utf-8') as f:
-                f.write(fixed)
-
-
 def setup(app):
     app.add_js_file('copybutton.js')
-    app.connect('build-finished', _fix_pageref_serbian)
+    app.add_js_file('caption-colon.js')
 
 # The theme to use for HTML and HTML Help pages.  See the documentation for
 # a list of builtin themes.
@@ -192,7 +176,7 @@ latex_elements = {
 \setsansfont{Liberation Sans}
 \setmonofont{FreeMono}
 
-\usepackage[figurename=Слика\,,labelsep=space]{caption}
+\usepackage[figurename=Слика\,,tablename=Табела\,,labelsep=colon]{caption}
 
 \usepackage[left=2cm,right=2cm,top=3cm,bottom=3cm]{geometry}
 ''',
@@ -200,6 +184,9 @@ latex_elements = {
 \usepackage{etoolbox}
 \AtBeginEnvironment{longtable}{\small}
 \AtBeginEnvironment{tabular}{\small}
+% Header red tabela: isti (serif) font kao ostatak teksta, samo podebljan
+% radi vizuelnog razlikovanja — podrazumevano Sphinx prebacuje na sans-serif.
+\renewcommand{\sphinxstyletheadfamily}{\bfseries}
 \let\eth\relax
 \usepackage[titles]{tocloft}
 \cftsetpnumwidth {1.25cm}\cftsetrmarg{1.5cm}
@@ -207,6 +194,48 @@ latex_elements = {
 \setlength{\cftsecindent}{\cftchapnumwidth}
 \setlength{\cftsecnumwidth}{1.25cm}
 \setlength{\headheight}{14.0pt}
+% frontmatter/mainmatter podrska za report klasu
+\makeatletter
+\newif\if@mainmatter \@mainmattertrue
+\newcommand{\frontmatter}{%
+    \cleardoublepage
+    \@mainmatterfalse
+    \pagenumbering{roman}%
+}
+\newcommand{\mainmatter}{%
+    \cleardoublepage
+    \@mainmattertrue
+    \pagenumbering{arabic}%
+    \setcounter{chapter}{0}%
+}
+\renewcommand{\thechapter}{\if@mainmatter\arabic{chapter}\fi}
+% Prevod poruka za prelom code-block-ova preko stranica
+\renewcommand*\literalblockcontinuedname{настављено са претходне стране}
+\renewcommand*\literalblockcontinuesname{наставак на следећој страни}
+% Stil hedera: ukloni bold, smanji font
+\renewcommand{\py@HeaderFamily}{\small\normalfont}
+\makeatother
+
+% Prilagođen heder/futer: u hederu samo naslov poglavlja (nivo 1, bez broja
+% glave) sa linijom ispod, levo na parnim a desno na neparnim stranama.
+% U futeru samo broj strane, bez linije, levo/desno po istom pravilu.
+\renewcommand{\chaptermark}[1]{\markboth{#1}{}}
+\usepackage{fancyhdr}
+\fancypagestyle{normal}{
+  \fancyhf{}
+  \fancyhead[LE,RO]{\nouppercase{\leftmark}}
+  \fancyfoot[LE,RO]{\thepage}
+  \renewcommand{\headrulewidth}{0.4pt}
+  \renewcommand{\footrulewidth}{0pt}
+}
+
+% Zamena senčenja: code-block dobija belu pozadinu (okvir ostaje), a
+% admonition-boksovi (.. admonition::, npr. "teorija", "zadatak") dobijaju
+% sivo senčenje koje je ranije imao code-block.
+\sphinxsetup{
+  VerbatimColor={rgb}{1,1,1},
+  noteBgColor={gray}{0.95}
+}
 ''',
     'fncychap': r'\usepackage[Bjornstrup]{fncychap}',
     'printindex': r'\footnotesize\raggedright\printindex',
@@ -226,14 +255,13 @@ latex_elements = {
         
         Бранко Арсић
 
-        \textbf{Методе анализе и интерпретације података} \\
-        \textbf{Практикум}
+        \textbf{Увод у науку о подацима}
 
         \vspace{2cm}
 
         \textit{Рецензенти} \\
-        ванредни проф. Младен Николић \\
         ванредни проф. Вишња Симић \\
+        ванредни проф. Младен Николић \\
         доцент Богдан Пирковић
 
         \vspace{2cm}
@@ -255,7 +283,7 @@ latex_elements = {
 
         \vspace{2cm}
 
-        ISBN-978-86-6009-096-8
+        ISBN-XXXX-XXXX-XXXXXX
         \end{center}
 
      }\sphinxmaketitle
@@ -284,18 +312,18 @@ CIP - Каталогизација у публикацији
 
 004.032.26:[539:519.673(075.8)(076)
 
-АРСИЋ, Бранко, 1978-
-    Методе анализе и интерпретације података : практикум / Бранко Арсић. - 
+АРСИЋ, Бранко, 1984-
+    Увод у науку о подацима / Бранко Арсић. - 
     Крагујевац : Природно-математички факултет, 2023 
-    (Ниш : Графика Галеб). - II, 129 стр. : илустр. ; 25 cm
+    (Ниш : Графика Галеб). - II, XXX стр. : илустр. ; 25 cm
 
-Tiraž 70. - Библиографија: стр. 127-129 и уз текст.
+Tiraž 70. - Библиографија: стр. XXX-XXX и уз текст.
 
-ISBN 978-86-6009-096-8
+ISBN XXX-XX-XXXX-XXX-X
 
-а) Методе анализе и интерпретације података -- Вежбе
+а) Увод у науку о подацима -- основна наставна литература -- уџбеник
 
-COBISS.SR-ID 117042185
+COBISS.SR-ID XXXXX
 \end{Verbatim}
 
 \noindent\rule{14cm}{0.5pt}\\
@@ -315,7 +343,7 @@ latex_logo = None
 
 # If true, show page references after internal links.
 #
-latex_show_pagerefs = True
+latex_show_pagerefs = False
 
 # If true, show URL addresses after external links.
 #
@@ -327,13 +355,13 @@ latex_use_modindex = True
 # Grouping the document tree into LaTeX files. List of tuples
 # (source start file, target name, title,
 #  author, documentclass [howto, manual, or own class]).
-latex_documents = [(master_doc, 'obrada-podataka-skripta.tex', 'Методе анализе и интерпретације података - практикум', 'Бранко Арсић', 'manual', True)]
+latex_documents = [(master_doc, 'obrada-podataka-skripta.tex', 'Увод у науку о подацима', 'Бранко Арсић', 'manual', True)]
 
 # -- Options for manual page output ------------------------------------------
 
 # One entry per manual page. List of tuples
 # (source start file, name, description, authors, manual section).
-man_pages = [(master_doc, '', 'Методе анализе и интерпретације података - Практикум', [author], 1)]
+man_pages = [(master_doc, '', 'Увод у науку о подацима', [author], 1)]
 
 # -- Options for Texinfo output ----------------------------------------------
 
@@ -341,8 +369,8 @@ man_pages = [(master_doc, '', 'Методе анализе и интерпрет
 # (source start file, target name, title, author,
 #  dir menu entry, description, category)
 texinfo_documents = [
-    (master_doc, 'DATA', 'Методе анализе и интерпретације података - Практикум', author,
-     'DATA', 'Практикум', 'Miscellaneous'),
+    (master_doc, 'DATA', 'Увод у науку о подацима', author,
+     'DATA', 'уџбеник', 'Miscellaneous'),
 ]
 
 # Omoguci numref

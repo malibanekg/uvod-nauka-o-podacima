@@ -1,10 +1,7 @@
 #!/bin/bash
-echo "Pocetak"
-sed -i -e 's/Listing/Листинг/g' tex/sphinxlatexliterals.sty
-echo "Posle prve linije"
-# sed -i -e 's/chapter{Предговор/chapter\*\{Предговор/g' tex/obrada-podataka-skripta.tex
 
-.tex 
+sed -i -e 's/Listing/Листинг/g' tex/sphinxlatexliterals.sty
+sed -i -e 's/chapter{Предговор/chapter\*\{Предговор/g' tex/obrada-podataka-skripta.tex
 
 echo "Done."
 

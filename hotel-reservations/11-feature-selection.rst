@@ -1,76 +1,92 @@
 .. _feature_selection:
 
-Одабир најзначајнијих предиктора
-================================
+Одабир најзначајнијих обележја
+==============================
 
-Селекција обележја (*feature selection*) је процес идентификације и одабира најрелевантнијих обележја из скупа података која највише доприносе тачности модела. Овај процес је критичан корак у изградњи ефикасних модела машинског учења и има више важних циљева:
+Селекција обележја (енг. *feature selection*) је процес идентификације и одабира најрелевантнијих обележја из скупа података која највише доприносе тачности модела. Овај процес је критичан корак у изградњи ефикасних модела машинског учења и има више важних циљева:
 
-1. **Смањење димензионалности**: Мање обележја значи бржи процес тренирања модела и предикције
-2. **Спречавање преучавања** (*overfitting*): Уклањање шума и ирелевантних обележја смањује ризик да модел "научи наpamet" тренинг податке
-3. **Побољшање интерпретабилности**: Модели са мање обележја су лакши за разумевање и објашњење
-4. **Повећање генерализације**: Модел боље ради на новим, невиђеним подацима
+  1. **смањење димензионалности** — мање обележја значи бржи процес тренирања модела и предикције;
+  2. **спречавање преприлагођавања** (енг. *overfitting*) — уклањање шума и ирелевантних обележја смањује ризик да модел „научи напамет” тренинг податке;
+  3. **побољшање интерпретабилности** — модели са мањим бројем обележја су знатно лакши за разумевање, тумачење и презентовање;
+  4. **повећање генерализације** — модел боље ради на новим, невиђеним подацима.
+
+У :ref:`поглављу о итеративној експлоративној анализи <hotel_iterativna_eda>` је већ наглашено да је селекција обележја итеративан процес — пре самог моделовања, на том месту су уклоњена обележја са ниском варијансом и очигледно ирелевантни предиктори, али је наглашено да се прави, коначни суд о важности обележја доноси тек **након** што су модели већ истренирани — јер тек тада постаје јасно које обележје стварно доприноси предикцији, а које не. У овом поглављу се враћамо на то питање, сада опремљени свим оним што смо сазнали у :ref:`поглављу о моделима <hotel_modeli>` — важношћу обележја из *Random Forest* и *XGBoost* модела, коефицијентима логистичке регресије, и, пре свега, већ оптимизованим финалним моделом (*Random Forest*, *AUC* = 0,9429) који ћемо на крају поглавља искористити као референтну тачку за поштено поређење.
 
 Мотивација
 ----------
 
-У нашем скупу података о хотелским резервацијама, након енкодирања категоријских променљивих и креирања нових обележја, располажемо са приближно 30 обележја. Међутим, поставља се неколико кључних питања:
+У нашем скупу података о хотелским резервацијама, након енкодирања категоријских променљивих (исти поступак као у поглављу о моделима — ординално енкодирање за ``no_of_weekend_nights`` и ``no_of_week_nights``, *one-hot* енкодирање за ``type_of_meal_plan``, ``market_segment_type`` и ``room_type_reserved``), располажемо са **17 обележја**. Поставља се неколико кључних питања:
 
-1. Да ли су сва обележја подjednако важна за предикцију отказивања резервације?
-2. Да ли нека обележја уносе само "шум" у модел без значајног доприноса?
-3. Можемо ли постићи исте или чак боље резултате са мањим бројем обележја?
-4. Која обележја имају највећи утицај на одлуку госта да откаже резервацију?
+  1. Да ли су сва обележја подједнако важна за предикцију отказивања резервације?
+  2. Да ли нека обележја уносе само "шум" у модел без значајног доприноса?
+  3. Можемо ли постићи исте или чак боље резултате са мањим бројем обележја?
+  4. Која обележја имају највећи утицај на одлуку госта да откаже резервацију?
 
 Одговори на ова питања не само да ће нам помоћи да изградимо ефикасније моделе, већ ће нам пружити и вредне пословне увиде о томе који фактори највише утичу на понашање гостију.
 
 Категорије метода за селекцију обележја
 ---------------------------------------
 
-Постоје три главне категорије метода за селекцију обележја, свака са својим предностима и недостацима:
+Постоје три главне категорије метода за селекцију обележја, свака са својим предностима и недостацима (:numref:`table-fs-category-comparison`):
 
-**1. Филтер методе** (*Filter Methods*)
+* **филтер методе** (енг. *filter methods*) користе статистичке тестове који су независни од модела машинског учења — релевантност обележја процењују на основу њихових статистичких својстава (варијанса, корелација, информациона добит).
 
-Ове методе користе статистичке тестове који су независни од модела машинског учења. Оне процењују релевантност обележја на основу њихових статистичких својстава (варијанса, корелација, информациона добит).
+* **методе омотача** (енг. *wrapper methods*) користе сам модел машинског учења за евалуацију различитих подскупова обележја — тренирају се модели на различитим комбинацијама обележја, а бира се она која даје најбоље резултате.
 
-*Предности:*
-- Брзе и ефикасне
-- Независне од избора модела
-- Погодне за велике скупове података
+* **уграђене методе** (енг. *embedded methods*) имају селекцију обележја уграђену у сам процес тренирања модела — модел истовремено учи оптималне параметре и бира најважнија обележја.
 
-*Недостаци:*
-- Не узимају у обзир интеракције између обележја
-- Могу пропустити обележја која су важна у комбинацији са другима
+.. _table-fs-category-comparison:
 
-**2. Обмотачке методе** (*Wrapper Methods*)
+.. list-table:: Поређење категорија метода за селекцију обележја
+   :widths: 22 39 39
+   :header-rows: 1
+   :stub-columns: 1
+   :class: left-align-first-col no-scroll
 
-Ове методе користе сам модел машинског учења за евалуацију различитих подскупова обележја. Тренирају се модели на различитим комбинацијама обележја и бира се комбинација која даје најбоље резултате.
-
-*Предности:*
-- Узимају у обзир интеракције између обележја
-- Оптимизоване за конкретан модел
-
-*Недостаци:*
-- Рачунски захтевне (спор процес)
-- Ризик од преучавања на тренинг скупу
-- Резултати зависе од изабраног модела
-
-**3. Уграђене методе** (*Embedded Methods*)
-
-Ове методе имају селекцију обележја уграђену у сам процес тренирања модела. Модел истовремено учи оптималне параметре и бира најважнија обележја.
-
-*Предности:*
-- Ефикасније од обмотачких метода
-- Узимају у обзир интеракције између обележја
-- Мањи ризик од преучавања
-
-*Недостаци:*
-- Специфичне за одређене типове модела
-- Мање флексибилне од обмотачких метода
+   * - Категорија
+     - Предности
+     - Недостаци
+   * - Филтер методе
+     - Брзе и ефикасне; независне од избора модела; погодне за велике скупове података
+     - Не узимају у обзир интеракције између обележја; могу пропустити обележја важна тек у комбинацији са другима
+   * - Методе омотача
+     - Узимају у обзир интеракције између обележја; оптимизоване за конкретан модел
+     - Рачунски захтевне (спор процес); ризик од преприлагођавања на тренинг скупу; резултати зависе од изабраног модела
+   * - Уграђене методе
+     - Ефикасније од метода омотача; узимају у обзир интеракције између обележја; мањи ризик од преприлагођавања
+     - Специфичне за одређене типове модела; мање флексибилне од метода омотача
 
 
 Филтер методе
 -------------
 
-**Провера варијансе** (*Variance Threshold*)
+Кренимо практичну примену управо од филтер метода — најједноставније и рачунски најјефтиније категорије. Сва три приступа у наставку (провера варијансе, корелациона анализа и Chi-square тест) примењујемо на исти, већ енкодирани простор од 17 обележја који користи и финални модел из поглавља о моделима, како би резултати били директно упоредиви.
+
+.. code-block:: python
+   :linenos:
+
+   import pandas as pd
+   import numpy as np
+
+   from utils_data_tranformation import apply_one_hot_encoding, apply_ordinal_encoding
+
+   # Учитавање већ припремљеног (очишћеног) скупа — исти скуп који користи поглавље о моделима
+   train = pd.read_csv('../../data/ml/hotel_train_final.csv')
+   test  = pd.read_csv('../../data/ml/hotel_test_final.csv')
+
+   X_train = train.drop('booking_status', axis=1)
+   y_train = train['booking_status']
+   X_test  = test.drop('booking_status', axis=1)
+   y_test  = test['booking_status']
+
+   # Исти поступак енкодирања као у поглављу о моделима
+   X_train, X_test, _ = apply_ordinal_encoding(X_train, X_test, 'no_of_weekend_nights', {'0': 0, '1': 1, '2': 2, '3+': 3}, show_head=False)
+   X_train, X_test, _ = apply_ordinal_encoding(X_train, X_test, 'no_of_week_nights', {'0': 0, '1-2': 1, '3-5': 2, '6+': 3}, show_head=False)
+
+   for col in ['type_of_meal_plan', 'market_segment_type', 'room_type_reserved']:
+       X_train, X_test, _ = apply_one_hot_encoding(X_train, X_test, col, show_head=False)
+
+**Провера варијансе** (*variance threshold*)
 
 Ова метода уклања обележја која имају ниску варијансу, односно обележја која су константна или скоро константна. Обележја са малом варијансом не носе много информација и могу се безбедно уклонити.
 
@@ -78,179 +94,106 @@
    :linenos:
 
    from sklearn.feature_selection import VarianceThreshold
-   import pandas as pd
 
-   # Учитавање података
-   train_data = pd.read_csv('../data/ml/hotel_reservations_train.csv')
-   X_train = train_data.drop(columns=['booking_status'])
-   y_train = train_data['booking_status']
-
-   # Креирање селектора који уклања обележја са варијансом < 0.01
    variance_selector = VarianceThreshold(threshold=0.01)
-   X_train_var = variance_selector.fit_transform(X_train)
+   variance_selector.fit(X_train)
 
-   # Која обележја су задржана?
    selected_features_var = X_train.columns[variance_selector.get_support()]
    removed_features_var = set(X_train.columns) - set(selected_features_var)
 
    print(f"Задржано {len(selected_features_var)} обележја од {X_train.shape[1]}")
-   print(f"\nУклоњена обележја (варијанса < 0.01):")
-   for feat in removed_features_var:
-       variance = X_train[feat].var()
-       print(f"  - {feat}: варијанса = {variance:.6f}")
 
-**Интерпретација:**
-
-Обележја са варијансом близу нуле означавају да скоро сви записи имају исту вредност за то обележје. На пример, ако 99% записа има вредност 0 за неко бинарно обележје, оно не пружа довољно информација за разликовање између класа.
-
+**Резултат:** свих 17 обележја je задржано, јер је варијанса свих обележја изнад прага 0,01. Овакав исход је очекиван, будући да су обележја са скоро константним вредностима већ елиминисана у претходним корацима, у :ref:`поглављу о итеративној EDA <hotel_iterativna_eda>`. *Variance threshold* на овако већ прочишћеном скупу функционише пре као провера исправности него као стварна метода селекције.
 
 **Селекција базирана на корелацији**
 
-Корелациона анализа нам помаже да:
-1. Идентификујемо обележја са ниском корелацијом са циљном променљивом (могу се уклонити)
-2. Откријемо високу мултиколинеарност између обележја (један од пара се може уклонити)
+Корелациона анализа нам помаже да идентификујемо обележја са ниском корелацијом са циљном променљивом (која се могу уклонити) и да откријемо високу мултиколинеарност између обележја (где се један од пара може уклонити).
 
 .. code-block:: python
    :linenos:
 
-   import numpy as np
-   import matplotlib.pyplot as plt
-   import seaborn as sns
-
    # 1. КОРЕЛАЦИЈА СА ЦИЉНОМ ПРОМЕНЉИВОМ
    correlations = X_train.corrwith(y_train).abs().sort_values(ascending=False)
 
-   print("Корелација обележја са booking_status:\n")
-   print(correlations)
-
-   # Визуализација
-   plt.figure(figsize=(12, 10))
-   correlations.plot(kind='barh', color='steelblue', edgecolor='black')
-   plt.xlabel('|Корелација са циљном променљивом|')
-   plt.title('Апсолутна корелација обележја са booking_status')
-   plt.tight_layout()
-   plt.savefig('../reports/images/feature_target_correlation.png', dpi=300)
-   plt.show()
-
-   # Одабир обележја са корелацијом > 0.05
    correlation_threshold = 0.05
    selected_features_corr = correlations[correlations > correlation_threshold].index.tolist()
 
-   print(f"\n{'='*70}")
    print(f"Обележја са |корелација| > {correlation_threshold}: {len(selected_features_corr)}")
-   print(f"{'='*70}")
+
+
+.. _figure-fs-target-correlation:
+
+.. figure:: images/feature_target_correlation.png
+   :width: 90%
+   :align: center
+
+   Апсолутна корелација сваког обележја са ``booking_status``.
+
+Десет обележја прелази праг 0,05 (:numref:`figure-fs-target-correlation`) — ``lead_time`` (0,43) убедљиво најјаче корелисано обележје, затим ``has_special_requests`` (0,25), ``arrival_year`` (0,18), ``avg_price_per_room`` (0,14), ``market_segment_type_Corporate`` и ``market_segment_type_Online`` (~0,11-0,12), ``type_of_meal_plan_Meal Plan 2`` (0,09), ``no_of_adults`` (0,09), те ``no_of_week_nights`` и ``no_of_weekend_nights`` (~0,06).
+
+Преостала обележја — ``market_segment_type_Offline``, ``with_children``, оба ``room_type_reserved`` обележја, ``arrival_month``, ``arrival_date`` и ``type_of_meal_plan_Not Selected`` — остају испод прага. За неко од њих (нпр. ``with_children``) ово је у складу са занемарљивим ефектом већ утврђеним у :ref:`поглављу о итеративној EDA <hotel_iterativna_eda>` (:math:`V = 0{,}026`), али ниска појединачна корелација сама по себи не искључује да обележје буде корисно у комбинацији са другима — управо зато ово остаје само једна од шест метода које ћемо касније укрстити.
+
+.. code-block:: python
+   :linenos:
 
    # 2. МУЛТИКОЛИНЕАРНОСТ - висока корелација између обележја
-   print("\n\nАнализа мултиколинеарности...")
    corr_matrix = X_train[selected_features_corr].corr().abs()
-
-   # Горњи троугао матрице (да избегнемо дуплирање)
    upper_triangle = corr_matrix.where(
        np.triu(np.ones(corr_matrix.shape), k=1).astype(bool)
    )
 
-   # Пронађи парове обележја са корелацијом > 0.9
    high_corr_pairs = []
    for column in upper_triangle.columns:
        high_corr_features = upper_triangle.index[upper_triangle[column] > 0.9].tolist()
        for feature in high_corr_features:
            high_corr_pairs.append((column, feature, upper_triangle.loc[feature, column]))
 
-   if high_corr_pairs:
-       print(f"\nПронађени парови са високом корелацијом (>0.9):")
-       for feat1, feat2, corr_val in high_corr_pairs:
-           print(f"  - {feat1} ↔ {feat2}: {corr_val:.4f}")
-   else:
-       print("\nНису пронађени парови са корелацијом > 0.9")
+.. _figure-fs-correlation-matrix:
 
-   # Визуализација корелационе матрице
-   plt.figure(figsize=(16, 14))
-   mask = np.triu(np.ones_like(corr_matrix, dtype=bool))
-   sns.heatmap(corr_matrix, mask=mask, annot=False, cmap='coolwarm',
-               center=0, square=True, linewidths=0.5,
-               cbar_kws={'label': 'Корелација'})
-   plt.title('Корелациона матрица одабраних обележја', fontsize=16)
-   plt.tight_layout()
-   plt.savefig('../reports/images/feature_correlation_matrix.png', dpi=300)
-   plt.show()
+.. figure:: images/feature_correlation_matrix.png
+   :width: 90%
+   :align: center
 
-**Напомена о мултиколинеарности:**
+   Корелациона матрица десет обележја која су прошла праг корелације са циљном променљивом.
 
-Два обележја са високом корелацијом (>0.9) носе готово идентичну информацију. У том случају, задржавање оба обележја може:
-- Повећати сложеност модела без побољшања перформанси
-- Створити нестабилност у параметрима модела (посебно код линеарних модела)
-- Отежати интерпретацију важности обележја
-
-**Препорука:** Од два високо корелисана обележја, задржати оно са јачом корелацијом са циљном променљивом.
+Међу тих десет обележја нема ниједног пара са корелацијом већом од 0,9 (:numref:`figure-fs-correlation-matrix`) — мултиколинеарност, дакле, овде није проблем.
 
 
 **Chi-Square тест за категоријска обележја**
 
-Chi-square (:math:`\chi^2`) тест мери зависност између категоријског обележја и циљне променљиве. Виши :math:`\chi^2` score означава јачу везу.
+Chi-square (:math:`\chi^2`) тест мери зависност између категоријског обележја и циљне променљиве. Већа :math:`\chi^2` вредност означава јачу везу. Пошто су сва наша обележја већ енкодирана (*ordinal*/*one-hot*) и самим тим не-негативна, :math:`\chi^2` се може применити директно, без додатне обраде.
 
 .. code-block:: python
    :linenos:
 
    from sklearn.feature_selection import SelectKBest, chi2
 
-   # ВАЖНО: Chi-square захтева не-негативне вредности
-   # Пошто наш скуп може имати негативне вредности након скалирања,
-   # примењујемо Chi-square само на оригиналне (енкодиране) податке
-
-   # Одабир top K обележја базирано на Chi-square скору
    k_best_selector = SelectKBest(score_func=chi2, k=15)
    k_best_selector.fit(X_train, y_train)
 
-   # Добијање скорова за сва обележја
-   chi2_scores = k_best_selector.scores_
-
-   # Креирање DataFrame-а са резултатима
-   feature_scores_chi2 = pd.DataFrame({
-       'Обележје': X_train.columns,
-       'Chi-Square скор': chi2_scores
-   }).sort_values('Chi-Square скор', ascending=False)
-
-   print("Chi-Square скорови за сва обележја:\n")
-   print(feature_scores_chi2.to_string(index=False))
-
-   # Одабрана обележја
    selected_features_chi2 = X_train.columns[k_best_selector.get_support()].tolist()
-   print(f"\n\nTop {k_best_selector.k} обележја (Chi-Square):")
-   print(selected_features_chi2)
 
-   # Визуализација
-   plt.figure(figsize=(12, 10))
-   top_n = 20
-   plt.barh(
-       feature_scores_chi2['Обележје'].head(top_n)[::-1],
-       feature_scores_chi2['Chi-Square скор'].head(top_n)[::-1],
-       color='coral',
-       edgecolor='black'
-   )
-   plt.xlabel('Chi-Square скор', fontsize=12)
-   plt.ylabel('Обележје', fontsize=12)
-   plt.title(f'Top {top_n} обележја по Chi-Square тесту', fontsize=14, fontweight='bold')
-   plt.tight_layout()
-   plt.savefig('../reports/images/chi2_feature_scores.png', dpi=300)
-   plt.show()
+.. _figure-fs-chi2:
 
-**Интерпретација Chi-Square скорова:**
+.. figure:: images/chi2_feature_scores.png
+   :width: 85%
+   :align: center
 
-- **Виши скор**: Јача статистичка зависност између обележја и циљне променљиве
-- **Нижи скор**: Слаба или никаква веза
-- **p-вредност < 0.05**: Статистички значајна веза (можемо добити из ``chi2_contingency``)
+   Top 20 обележја по Chi-Square скору.
+
+**Занимљивост:** ``arrival_year`` je по корелацији са циљном променљивом међу три најјача обележја (0,18), али је по :math:`\chi^2` скору готово занемарљив (0,066; :numref:`figure-fs-chi2`) — најслабије рангирано обележје у целом скупу. :math:`\chi^2` тест природно фаворизује обележја са више различитих категорија и израженијом фреквенцијском неравнотежом између класа; ``arrival_year`` има свега две могуће вредности са скоро симетричном расподелом по класама, па тест готово не региструје стварну (линеарну) везу коју корелација обухвата. Ово је конкретан пример зашто се различите филтер методе не смеју посматрати изоловано — свака мери другачији аспект везе обележја и циља.
 
 
-Обмотачке методе
-----------------
+Методе омотача
+--------------
+
+Методе омотача добијају назив по томе што "омотавају" изабрани модел машинског учења око поступка претраге — модел се не мења нити учи сâм процес селекције, већ служи искључиво као алат за оцену квалитета сваког пробног подскупа обележја. Међу методама омотача генерално се издвајају приступи поступне претраге, попут селекције унапред (*Forward Selection*) и повратне елиминације (*Backward Elimination*), као и рекурзивне методе. У овом делу фокус стављамо на рекурзивну елиминацију обележја (*Recursive Feature Elimination – RFE*), која у свакој итерацији користи интерне тежине или важност обележја самог модела за њихово постепено уклањање. У наставку примењујемо две варијанте овог принципа — *RFE*, који захтева унапред дефинисан број обележја, и *Recursive Feature Elimination Cross-Validation (RFECV)*, који оптималан број проналази аутоматски помоћу унакрсне валидације.
 
 **Рекурзивна елиминација обележја** (*Recursive Feature Elimination - RFE*)
 
-RFE је итеративна метода која:
-1. Тренира модел на свим обележјима
-2. Рангира обележја по важности
-3. Уклања најмање важно обележје
-4. Понавља процес док не остане жељени број обележја
+*RFE* је итеративна метода која прво тренира модел на свим обележјима и рангира их по важности, затим уклања најмање важно обележје, па понавља овај поступак — тренирање, рангирање, уклањање — све док не остане жељени број обележја.
+
+У наредном коду је примењена *RFE* метода над нашим скупом од 17 обележја, тражећи 15 најбитнијих обележја — добијени ранг приказан је на :numref:`figure-fs-rfe` испод.
 
 .. code-block:: python
    :linenos:
@@ -258,69 +201,35 @@ RFE је итеративна метода која:
    from sklearn.feature_selection import RFE
    from sklearn.ensemble import RandomForestClassifier
 
-   # Креирање базног модела за RFE
    rf_model = RandomForestClassifier(n_estimators=100, random_state=42, n_jobs=-1)
 
-   # RFE селектор - одабир top 15 обележја
-   rfe_selector = RFE(
-       estimator=rf_model,
-       n_features_to_select=15,
-       step=1,  # Број обележја која се уклањају у свакој итерацији
-       verbose=1
-   )
-
-   print("Покретање RFE... (може потрајати неколико минута)")
+   rfe_selector = RFE(estimator=rf_model, n_features_to_select=15, step=1)
    rfe_selector.fit(X_train, y_train)
 
-   # Одабрана обележја
    selected_features_rfe = X_train.columns[rfe_selector.support_].tolist()
 
-   print(f"\n{'='*70}")
-   print(f"RFE одабрао {len(selected_features_rfe)} обележја:")
-   print(f"{'='*70}")
-   for i, feat in enumerate(selected_features_rfe, 1):
-       print(f"{i:2d}. {feat}")
+.. _figure-fs-rfe:
 
-   # Рангирање свих обележја
-   feature_ranking = pd.DataFrame({
-       'Обележје': X_train.columns,
-       'Ранг': rfe_selector.ranking_
-   }).sort_values('Ранг')
+.. figure:: images/rfe_feature_ranking.png
+   :width: 90%
+   :align: center
 
-   print("\n\nКомплетан ранг листа обележја (1 = најбоље):\n")
-   print(feature_ranking.to_string(index=False))
+   RFE рангирање свих обележја (ранг 1 = одабрано).
 
-   # Визуализација рангова
-   plt.figure(figsize=(14, 10))
-   colors = ['darkgreen' if r == 1 else 'lightcoral' for r in feature_ranking['Ранг']]
-   plt.barh(
-       feature_ranking['Обележје'][::-1],
-       feature_ranking['Ранг'][::-1],
-       color=colors[::-1],
-       edgecolor='black'
-   )
-   plt.xlabel('Ранг (1 = најважније)', fontsize=12)
-   plt.ylabel('Обележје', fontsize=12)
-   plt.title('RFE рангирање обележја', fontsize=14, fontweight='bold')
-   plt.axvline(x=1, color='green', linestyle='--', linewidth=2, label='Одабрана обележја')
-   plt.legend()
-   plt.tight_layout()
-   plt.savefig('../reports/images/rfe_feature_ranking.png', dpi=300)
-   plt.show()
+Два обележја су искључена — ``market_segment_type_Corporate`` и ``room_type_reserved_Room_Type 6`` *(ранг 2 и 3)*, док је преосталих 15 обележја задржано (:numref:`figure-fs-rfe`). Укратко, овакав итеративни приступ носи своје предности, али и мане:
 
-**Предности RFE:**
-- Узима у обзир интеракције између обележја
-- Итеративно елиминише обележја са најмањим доприносом
-- Ради добро са различитим типовима модела
+Предности *RFE*:
+ - узима у обзир интеракције између обележја;
+ - итеративно елиминише обележја са најмањим доприносом;
+ - ради добро са различитим типовима модела.
 
-**Недостаци RFE:**
-- Захтева ручно подешавање броја обележја
-- Рачунски скупа метода
-
+Недостаци *RFE*:
+ - захтева ручно подешавање броја обележја;
+ - рачунски скупа метода.
 
 **RFECV - RFE са унакрсном валидацијом**
 
-RFECV аутоматски одређује оптималан број обележја користећи унакрсну валидацију (*cross-validation*). Ово решава главни проблем RFE методе - морање да унапред знамо колико обележја желимо задржати.
+*RFECV*, класа из модула ``sklearn.feature_selection`` библиотеке *scikit-learn*, аутоматски одређује оптималан број обележја користећи унакрсну валидацију. Ово решава главни проблем *RFE* методе, а то је потреба да се унапред дефинише број обележја за задржавање. У наставку је примењена *RFECV* метода са *Random Forest* моделом и унакрсном валидацијом са 5 слојева, користећи *F1-score* као метрику за евалуацију.
 
 .. code-block:: python
    :linenos:
@@ -328,78 +237,39 @@ RFECV аутоматски одређује оптималан број обел
    from sklearn.feature_selection import RFECV
    from sklearn.model_selection import StratifiedKFold
 
-   # Стратификована K-Fold унакрсна валидација (одржава баланс класа)
    cv_strategy = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
 
-   # RFECV селектор
    rfecv_selector = RFECV(
        estimator=rf_model,
        step=1,
        cv=cv_strategy,
-       scoring='f1',  # Метрика за оптимизацију
+       scoring='f1',
        n_jobs=-1,
-       verbose=1
    )
-
-   print("Покретање RFECV... (може потрајати више минута)")
    rfecv_selector.fit(X_train, y_train)
 
-   print(f"\n{'='*70}")
-   print(f"РЕЗУЛТАТИ RFECV:")
-   print(f"{'='*70}")
-   print(f"Оптималан број обележја: {rfecv_selector.n_features_}")
-   print(f"Просечан CV скор са оптималним бројем: {rfecv_selector.cv_results_['mean_test_score'][rfecv_selector.n_features_-1]:.4f}")
-
-   # Одабрана обележја
    selected_features_rfecv = X_train.columns[rfecv_selector.support_].tolist()
-   print(f"\nRFECV одабрана обележја ({rfecv_selector.n_features_}):")
-   for i, feat in enumerate(selected_features_rfecv, 1):
-       print(f"{i:2d}. {feat}")
 
-   # Визуализација: број обележја vs перформанса
-   plt.figure(figsize=(12, 7))
-   n_features_range = range(1, len(rfecv_selector.cv_results_['mean_test_score']) + 1)
-   mean_scores = rfecv_selector.cv_results_['mean_test_score']
-   std_scores = rfecv_selector.cv_results_['std_test_score']
 
-   plt.plot(n_features_range, mean_scores, marker='o', markersize=4, linewidth=2, color='blue')
-   plt.fill_between(
-       n_features_range,
-       mean_scores - std_scores,
-       mean_scores + std_scores,
-       alpha=0.2,
-       color='blue'
-   )
+**Интерпретација графика**
 
-   plt.axvline(
-       x=rfecv_selector.n_features_,
-       color='red',
-       linestyle='--',
-       linewidth=2,
-       label=f'Оптимално: {rfecv_selector.n_features_} обележја (F1={mean_scores[rfecv_selector.n_features_-1]:.4f})'
-   )
+.. _figure-fs-rfecv:
 
-   plt.xlabel('Број одабраних обележја', fontsize=12)
-   plt.ylabel('CV Скор (F1)', fontsize=12)
-   plt.title('RFECV: Одређивање оптималног броја обележја', fontsize=14, fontweight='bold')
-   plt.legend(loc='best', fontsize=11)
-   plt.grid(linestyle='--', alpha=0.5)
-   plt.tight_layout()
-   plt.savefig('../reports/images/rfecv_optimal_features.png', dpi=300)
-   plt.show()
+.. figure:: images/rfecv_optimal_features.png
+   :width: 90%
+   :align: center
 
-**Интерпретација графика:**
+   *RFECV: CV F1-score* у зависности од броја одабраних обележја.
 
-График показује како се перформансе модела (F1-score) мењају са различитим бројем обележја:
-- **Лева страна**: Мали број обележја → лошије перформансе (недовољно информација)
-- **Средина**: Оптималан број → најбоље перформансе
-- **Десна страна**: Превише обележја → стагнација или опадање перформанси (шум, преучавање)
 
-Црвена испрекидана линија означава оптималан број обележја где модел постиже најбољи баланс између перформанси и једноставности.
+График на :numref:`figure-fs-rfecv` показује како се перформансе модела (*F1-score*) мењају са различитим бројем обележја: на левој страни, где је број обележја мали, перформансе су лошије услед недовољно информација; ка средини графика оне достижу оптимум; а на десној страни, са превише обележја, долази до стагнације перформанси. Црвена испрекидана линија означава оптималан број обележја где модел постиже најбољи баланс између перформанси и једноставности.
 
+*RFECV* проналази оптимум када је број изабраних обележја једнак броју 10 (*CV F1-score* = 0,8330): *lead_time*, *avg_price_per_room*, *arrival_date*, *arrival_month*, *arrival_year*, *no_of_adults*, *no_of_week_nights*, *no_of_weekend_nights*, *has_special_requests* и *market_segment_type_Online*. Крива показује оштар раст до шест-седам обележја, након чега практично стагнира — и графички потврђује оно што смо очекивали: већина преосталих седам обележја (*type_of_meal_plan* и *room_type_reserved* категорије) доноси занемарљив додатни допринос.
 
 Уграђене методе
 ---------------
+
+Уграђене методе добијају назив по томе што је селекција обележја саставни, уграђени део самог процеса тренирања модела — за разлику од метода омотача, овде није потребно одвојено, итеративно тестирање различитих подскупова обележја, већ модел сâм, током учења, одређује која обележја задржава, а која занемарује. У наставку приказујемо два оваква приступа: *Lasso* регуларизацију (L1) код линеарних модела, и важност обележја изведену из модела базираних на стаблима одлучивања.
 
 **Lasso регуларизација (L1)**
 
@@ -411,470 +281,359 @@ Lasso (*Least Absolute Shrinkage and Selection Operator*) је метода ко
    from sklearn.linear_model import LogisticRegression
    from sklearn.preprocessing import StandardScaler
 
-   # ВАЖНО: Lasso захтева скалирање података
+   # Lasso захтева скалирање података
    scaler = StandardScaler()
    X_train_scaled = scaler.fit_transform(X_train)
 
-   # Lasso логистичка регресија
    # C параметар контролише јачину регуларизације (мањи C = јача регуларизација)
    lasso_model = LogisticRegression(
-       penalty='l1',
-       solver='liblinear',  # Подржава L1
-       C=0.1,  # Јака регуларизација
-       random_state=42,
-       max_iter=1000
+       penalty='l1', solver='liblinear', C=0.1, random_state=42, max_iter=1000
    )
-
-   print("Тренирање Lasso модела...")
    lasso_model.fit(X_train_scaled, y_train)
 
-   # Екстракција коефицијената
    coefficients = pd.DataFrame({
        'Обележје': X_train.columns,
        'Коефицијент': lasso_model.coef_[0],
-       'Апсолутни коефицијент': np.abs(lasso_model.coef_[0])
-   }).sort_values('Апсолутни коефицијент', ascending=False)
+   })
 
-   print(f"\n{'='*70}")
-   print("Lasso коефицијенти:")
-   print(f"{'='*70}\n")
-   print(coefficients.to_string(index=False))
+   nonzero_coef_features = coefficients[coefficients['Коефицијент'] != 0]['Обележје'].tolist()
+   zero_coef_features = coefficients[coefficients['Коефицијент'] == 0]['Обележје'].tolist()
 
-   # Обележја са нултим коефицијентом (елиминисана)
-   zero_coef_features = coefficients[coefficients['Апсолутни коефицијент'] == 0]['Обележје'].tolist()
-   nonzero_coef_features = coefficients[coefficients['Апсолутни коефицијент'] > 0]['Обележје'].tolist()
+.. _figure-fs-lasso:
 
-   print(f"\n\n{'='*70}")
-   print(f"Обележја са ненултим коефицијентом: {len(nonzero_coef_features)}")
-   print(f"Обележја елиминисана од Lasso (коеф=0): {len(zero_coef_features)}")
-   print(f"{'='*70}")
+.. figure:: images/lasso_feature_selection.png
+   :width: 90%
+   :align: center
 
-   if zero_coef_features:
-       print("\nЕлиминисана обележја:")
-       for feat in zero_coef_features:
-           print(f"  - {feat}")
+   Lasso коефицијенти (горе: апсолутне вредности свих обележја; доле: само ненулти коефицијенти, са знаком).
 
-   # Визуализација
-   fig, axes = plt.subplots(1, 2, figsize=(18, 7))
+Коефицијенти се интерпретирају тако што позитиван коефицијент значи да повећање вредности обележја повећава вероватноћу отказивања, док негативан коефицијент значи да је повећање вредности обележја повезано са смањењем те вероватноће. *Lasso* (:math:`C=0{,}1`) елиминише свега два обележја — *no_of_adults* и *market_segment_type_Offline* — задржавајући 15 од 17 (:numref:`figure-fs-lasso`). Знак коефицијента потврђује већ познате обрасце, а то су да *lead_time* (+1,30) и *market_segment_type_Online* (+0,84) повећавају вероватноћу отказивања, док *has_special_requests* (−0,99) снажно делује у супротном смеру — гости са више специјалних захтева знатно ређе отказују.
 
-   # График 1: Све коефицијенте (укључујући нулте)
-   colors = ['darkgreen' if c != 0 else 'lightgray' for c in coefficients['Апсолутни коефицијент']]
-   axes[0].barh(
-       coefficients['Обележје'][::-1],
-       coefficients['Апсолутни коефицијент'][::-1],
-       color=colors[::-1],
-       edgecolor='black'
-   )
-   axes[0].set_xlabel('|Коефицијент|', fontsize=12)
-   axes[0].set_ylabel('Обележје', fontsize=12)
-   axes[0].set_title('Lasso коефицијенти (апсолутне вредности)', fontsize=13, fontweight='bold')
-   axes[0].axvline(x=0, color='black', linewidth=0.8)
+Предности *Lasso* модела:
 
-   # График 2: Само ненулти коефицијенти (са знаком)
-   nonzero_coefs = coefficients[coefficients['Апсолутни коефицијент'] > 0].copy()
-   colors_signed = ['green' if c > 0 else 'red' for c in nonzero_coefs['Коефицијент']]
-   axes[1].barh(
-       nonzero_coefs['Обележје'][::-1],
-       nonzero_coefs['Коефицијент'][::-1],
-       color=colors_signed[::-1],
-       edgecolor='black'
-   )
-   axes[1].set_xlabel('Коефицијент', fontsize=12)
-   axes[1].set_ylabel('Обележје', fontsize=12)
-   axes[1].set_title('Lasso: Одабрана обележја (са знаком)', fontsize=13, fontweight='bold')
-   axes[1].axvline(x=0, color='black', linewidth=1.5)
+ - аутоматска селекција обележја током тренирања;
+ - интерпретабилни коефицијенти;
+ - ефикасан за високодимензионалне податке.
 
-   plt.tight_layout()
-   plt.savefig('../reports/images/lasso_feature_selection.png', dpi=300)
-   plt.show()
+Недостаци *Lasso* модела:
 
-**Интерпретација знака коефицијената:**
-
-- **Позитиван коефицијент** (зелена боја): Повећање вредности обележја повећава вероватноћу отказивања
-- **Негативан коефицијент** (црвена боја): Повећање вредности обележја смањује вероватноћу отказивања
-
-**Предности Lasso:**
-- Аутоматска селекција обележја током тренирања
-- Интерпретабилни коефицијенти
-- Ефикасна за високодимензионалне податке
-
-**Недостаци Lasso:**
-- Специфична за линеарне моделе
-- Захтева скалирање података
-- Може бити нестабилна код високо корелисаних обележја
+ - специфичан за линеарне моделе;
+ - захтева скалирање података;
+ - може бити нестабилан код високо корелисаних обележја.
 
 
 **Важност обележја из модела стабала** (*Tree-based Feature Importance*)
 
-Модели базирани на стаблима одлучивања (Random Forest, XGBoost) пружају природну меру важности обележја на основу тога колико свако обележје доприноси смањењу нечистоће (*impurity*) приликом креирања стабла.
+Модели базирани на стаблима одлучивања (*Random Forest*, *XGBoost*) пружају природну меру важности обележја на основу тога колико свако обележје доприноси смањењу нечистоће (енг. *impurity*) приликом креирања стабла — иста *Gini/MDI* мера коју смо већ детаљно описали у :ref:`поглављу о итеративној EDA <ieda_statistika>` и користили у :ref:`поглављу о моделима <hotel_modeli>`.
+
+У наставку тренирамо *Random Forest* модел са 200 стабала и израчунавамо важност сваког обележја; резултат приказујемо на :numref:`figure-fs-rf-importance` испод.
 
 .. code-block:: python
    :linenos:
 
-   from sklearn.ensemble import RandomForestClassifier
-
-   # Тренирање Random Forest модела
    rf_importance = RandomForestClassifier(n_estimators=200, random_state=42, n_jobs=-1)
    rf_importance.fit(X_train, y_train)
 
-   # Екстракција важности обележја
    feature_importances = pd.DataFrame({
        'Обележје': X_train.columns,
-       'Важност': rf_importance.feature_importances_
+       'Важност': rf_importance.feature_importances_,
    }).sort_values('Важност', ascending=False)
 
-   print("Random Forest важност обележја:\n")
-   print(feature_importances.to_string(index=False))
-
-   # Одабир обележја са важношћу изnad прага
-   importance_threshold = 0.01  # 1%
+   importance_threshold = 0.01
    selected_features_importance = feature_importances[
        feature_importances['Важност'] > importance_threshold
    ]['Обележје'].tolist()
 
-   print(f"\n{'='*70}")
-   print(f"Обележја са важношћу > {importance_threshold}: {len(selected_features_importance)}")
-   print(f"{'='*70}")
+.. _figure-fs-rf-importance:
 
-   # Визуализација
-   plt.figure(figsize=(14, 10))
-   top_n = 25
-   colors_importance = plt.cm.viridis(
-       feature_importances['Важност'].head(top_n).values /
-       feature_importances['Важност'].head(top_n).max()
-   )
+.. figure:: images/random_forest_feature_importance_fs.png
+   :width: 90%
+   :align: center
 
-   plt.barh(
-       feature_importances['Обележје'].head(top_n)[::-1],
-       feature_importances['Важност'].head(top_n)[::-1],
-       color=colors_importance[::-1],
-       edgecolor='black'
-   )
-   plt.xlabel('Важност обележја', fontsize=12)
-   plt.ylabel('Обележје', fontsize=12)
-   plt.title(f'Random Forest: Top {top_n} најважнијих обележја', fontsize=14, fontweight='bold')
-   plt.axvline(
-       x=importance_threshold,
-       color='red',
-       linestyle='--',
-       linewidth=2,
-       label=f'Праг важности ({importance_threshold})'
-   )
-   plt.legend()
-   plt.tight_layout()
-   plt.savefig('../reports/images/random_forest_feature_importance.png', dpi=300)
-   plt.show()
+   Важност свих 17 обележја (*Random Forest*, 200 стабала).
 
-**Напомена о важности обележја:**
-
-Важност обележја у Random Forest моделу рачуна се као просечно смањење Gini нечистоће (или ентропије) које обележје доноси приликом подела у свим стаблима. Што је већа важност, то је обележје више коришћено за доношење одлука у моделу.
-
+Дванаест обележја прелази праг 0,01 (:numref:`figure-fs-rf-importance`); ред величине потпуно је у складу са осталим методама — поново од обележја доминирају *lead_time* (0,34) и *avg_price_per_room* (0,17), а испод прага остају *type_of_meal_plan_Not Selected*, оба *room_type_reserved* обележја, *with_children* и *market_segment_type_Corporate*. Најјача два обележја су и континуална, са великим бројем јединствених вредности, па њихову доминацију треба читати уз већ познату резерву о *MDI* пристрасности ка високој кардиналности — не само као доказ стварно највеће предиктивне моћи.
 
 Поређење метода и финална селекција
 -----------------------------------
 
-Након примене различитих метода селекције обележја, време је да их упоредимо и донесемо коначну одлуку о томе која обележја задржати.
+Након примене различитих метода селекције обележја, време је да их упоредимо међусобно и донесемо коначну одлуку о томе која обележја задржати.
 
 .. code-block:: python
    :linenos:
 
-   # Сумирање резултата свих метода
    all_methods = {
        'Корелација (>0.05)': selected_features_corr,
        'Chi-Square (top 15)': selected_features_chi2,
        'RFE (top 15)': selected_features_rfe,
        'RFECV (оптимално)': selected_features_rfecv,
        'Lasso (ненулти коеф)': nonzero_coef_features,
-       'RF Важност (>0.01)': selected_features_importance
+       'RF Важност (>0.01)': selected_features_importance,
    }
 
-   # Табела са бројем одабраних обележја
-   print(f"{'='*70}")
-   print("УПОРЕДНИ ПРЕГЛЕД МЕТОДА СЕЛЕКЦИЈЕ ОБЕЛЕЖЈА")
-   print(f"{'='*70}\n")
-
-   method_summary = pd.DataFrame({
-       'Метода': list(all_methods.keys()),
-       'Број одабраних обележја': [len(v) for v in all_methods.values()]
-   })
-   print(method_summary.to_string(index=False))
-
-   # Која обележја се појављују у СВИМ методама?
    common_features = set.intersection(*[set(v) for v in all_methods.values()])
-   print(f"\n\n{'='*70}")
-   print(f"Обележја одабрана СВИМ методама ({len(common_features)}):")
-   print(f"{'='*70}")
-   if common_features:
-       for feat in sorted(common_features):
-           print(f"  ✓ {feat}")
-   else:
-       print("  (нема обележја заједничких за све методе)")
 
-   # Која обележја се појављују у већини метода? (>= 4 од 6)
    from collections import Counter
-
    all_selected = [feat for features in all_methods.values() for feat in features]
    feature_frequency = Counter(all_selected)
 
-   majority_threshold = 4  # Појављује се у >= 4 методе
-   frequent_features = [
-       feat for feat, count in feature_frequency.items()
-       if count >= majority_threshold
-   ]
+   majority_threshold = 4
+   frequent_features = [f for f, c in feature_frequency.items() if c >= majority_threshold]
 
-   print(f"\n{'='*70}")
-   print(f"Обележја одабрана у >= {majority_threshold} методе ({len(frequent_features)}):")
-   print(f"{'='*70}")
-   for feat in sorted(frequent_features):
-       count = feature_frequency[feat]
-       print(f"  [{count}/6] {feat}")
+.. _table-fs-method-comparison:
 
-   # Визуализација консистентности метода
-   plt.figure(figsize=(16, 12))
-   features_sorted = sorted(feature_frequency.items(), key=lambda x: x[1], reverse=True)
-   features_list, counts_list = zip(*features_sorted)
+.. list-table:: Број обележја одабраних сваком методом
+   :widths: 40 30
+   :header-rows: 1
+   :stub-columns: 1
+   :class: left-align-first-col
 
-   # Колор мапа: тамно зелена (6/6) → светло зелена (4-5/6) → наранџаста (2-3/6) → црвена (1/6)
-   colors_map = []
-   for c in counts_list:
-       if c == 6:
-           colors_map.append('darkgreen')
-       elif c >= 4:
-           colors_map.append('limegreen')
-       elif c >= 2:
-           colors_map.append('orange')
-       else:
-           colors_map.append('lightcoral')
+   * - Метода
+     - Број одабраних обележја
+   * - Корелација (>0,05)
+     - 10
+   * - Chi-Square (top 15)
+     - 15
+   * - RFE (top 15)
+     - 15
+   * - RFECV (оптимално)
+     - 10
+   * - Lasso (ненулти коеф.)
+     - 15
+   * - RF важност (>0,01)
+     - 12
 
-   bars = plt.barh(range(len(features_list)), counts_list, color=colors_map, edgecolor='black')
-   plt.yticks(range(len(features_list)), features_list, fontsize=9)
-   plt.xlabel('Број метода које су одабрале обележје', fontsize=12)
-   plt.ylabel('Обележје', fontsize=12)
-   plt.title('Консистентност селекције обележја између различитих метода',
-             fontsize=14, fontweight='bold')
-   plt.axvline(x=majority_threshold, color='blue', linestyle='--', linewidth=2,
-               label=f'Праг већине ({majority_threshold}/6 метода)')
-   plt.legend(fontsize=11)
-   plt.grid(axis='x', linestyle='--', alpha=0.5)
-   plt.tight_layout()
-   plt.savefig('../reports/images/feature_selection_consistency.png', dpi=300)
-   plt.show()
+За свако од 17 обележја бројимо у колико од шест метода се то обележје нашло међу одабранима (табела изнад), затим обележја сортирамо опадајуће по том броју и приказујемо их стубичастим дијаграмом на :numref:`figure-fs-consistency` — тамно зелена боја (6/6) означава обележја одабрана свим методама и самим тим јако важна, светло зелена (4-5/6) обележја која је одабрала већина метода и која су врло вероватно важна, а наранџаста (2-3/6) обележја која је одабрала само мањина метода, што значи да их већина процењује као небитна.
 
-**Интерпретација:**
+.. _figure-fs-consistency:
 
-- **Тамно зелена (6/6)**: Обележја која су СВАКАКО важна - одабрана свим методама
-- **Светло зелена (4-5/6)**: Обележја веома вероватно важна - одабрана већином метода
-- **Наранџаста (2-3/6)**: Обележја умерено важна - подељене оцене
-- **Светло црвена (1/6)**: Обележја вероватно неважна - одабрана само једном методом
+.. figure:: images/feature_selection_consistency.png
+   :width: 90%
+   :align: center
+
+   Број метода (од укупно 6) које су одабрале свако обележје.
+
+Шест обележја одабрале су свих шест метода (:numref:`figure-fs-consistency`): *lead_time*, *has_special_requests*, *avg_price_per_room*, *market_segment_type_Online*, *no_of_week_nights* и *no_of_weekend_nights*. Још пет обележја (*arrival_date*, *arrival_month*, *arrival_year*, *no_of_adults*, *type_of_meal_plan_Meal Plan 2*) одабрало је пет од шест метода, што укупно даје **11 обележја** која прелазе праг већине (≥4/6). Преостала обележја — углавном категорије *room_type_reserved* и *market_segment_type_Corporate*/ *Offline* — подељено су оцењена, одабрана свега у 2-3 методе.
 
 
 Евалуација перформанси са различитим скуповима обележја
 -------------------------------------------------------
 
-Финални корак је да тестирамо како различити скупови одабраних обележја утичу на перформансе модела.
+Финални корак је да тестирамо како различити скупови одабраних обележја утичу на перформансе модела. За ово поређење користимо **неоптимизован, подразумевани** *Random Forest* модел (``n_estimators=100``, подразумевани хиперпараметри) — брз и једноставан пробни модел, кога тренирамо изнова за сваки скуп обележја. Намерно овде не користимо већ оптимизовани модел из поглавља о моделима; њега ћемо искористити тек касније, у одељку о валидацији.
 
 .. code-block:: python
    :linenos:
 
    from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, roc_auc_score
 
-   # Учитавање тест скупа
-   test_data = pd.read_csv('../data/ml/hotel_reservations_test.csv')
-   X_test = test_data.drop(columns=['booking_status'])
-   y_test = test_data['booking_status']
-
-   # Дефинисање различитих скупова обележја за тестирање
    feature_sets = {
        'Сва обележја': X_train.columns.tolist(),
-       'Заједничка (све методе)': list(common_features) if common_features else frequent_features[:5],
+       'Заједничка (све методе)': list(common_features),
        'Већинска (>=4 методе)': frequent_features,
        'RFECV оптимално': selected_features_rfecv,
        'Top 15 по RF важности': feature_importances['Обележје'].head(15).tolist(),
        'Top 10 по RF важности': feature_importances['Обележје'].head(10).tolist(),
    }
 
-   # Евалуација
    results_list = []
-
-   print(f"\n{'='*70}")
-   print("ЕВАЛУАЦИЈА ПЕРФОРМАНСИ СА РАЗЛИЧИТИМ СКУПОВИМА ОБЕЛЕЖЈА")
-   print(f"{'='*70}\n")
-
    for set_name, features in feature_sets.items():
-       if not features:  # Skip empty feature sets
-           continue
+       X_train_subset = X_train[features]
+       X_test_subset  = X_test[features]
 
-       # Провера да ли сва обележја постоје у подацима
-       valid_features = [f for f in features if f in X_train.columns]
-
-       if not valid_features:
-           print(f"Прескачем '{set_name}' - нема валидних обележја")
-           continue
-
-       # Подскуп података
-       X_train_subset = X_train[valid_features]
-       X_test_subset = X_test[valid_features]
-
-       # Тренирање Random Forest модела
        rf_eval = RandomForestClassifier(n_estimators=100, random_state=42, n_jobs=-1)
        rf_eval.fit(X_train_subset, y_train)
 
-       # Предикција
-       y_pred = rf_eval.predict(X_test_subset)
+       y_pred  = rf_eval.predict(X_test_subset)
+       y_proba = rf_eval.predict_proba(X_test_subset)[:, 1]
 
-       # Метрике
        results_list.append({
            'Скуп обележја': set_name,
-           'Број обележја': len(valid_features),
+           'Број обележја': len(features),
            'Accuracy': accuracy_score(y_test, y_pred),
            'Precision': precision_score(y_test, y_pred),
            'Recall': recall_score(y_test, y_pred),
            'F1-Score': f1_score(y_test, y_pred),
-           'ROC-AUC': roc_auc_score(y_test, y_pred)
+           'ROC-AUC': roc_auc_score(y_test, y_proba),  # преко верованоћа, не тврдих предикција
        })
 
-       print(f"✓ {set_name} ({len(valid_features)} обележја) - F1: {f1_score(y_test, y_pred):.4f}")
+.. _table-fs-evaluation:
 
-   # Креирање DataFrame-а са резултатима
-   results_comparison_df = pd.DataFrame(results_list)
+.. list-table:: Перформансе неоптимизованог RF модела (n=100) по скупу обележја, тест скуп
+   :widths: 28 14 14 14 14 14 14
+   :header-rows: 1
+   :stub-columns: 1
+   :class: left-align-first-col no-scroll
 
-   print(f"\n\n{'='*80}")
-   print("ДЕТАЉНИ РЕЗУЛТАТИ:")
-   print(f"{'='*80}\n")
-   print(results_comparison_df.to_string(index=False))
+   * - Скуп обележја
+     - Бр. обележја
+     - Accuracy
+     - Precision
+     - Recall
+     - F1
+     - AUC
+   * - Сва обележја
+     - 17
+     - 0,8949
+     - 0,8724
+     - 0,7977
+     - 0,8334
+     - 0,9433
+   * - Заједничка (6/6 метода)
+     - 6
+     - 0,8741
+     - 0,8293
+     - 0,7779
+     - 0,8028
+     - 0,9211
+   * - Већинска (≥4/6 метода)
+     - 11
+     - 0,8955
+     - 0,8722
+     - 0,7998
+     - 0,8345
+     - 0,9424
+   * - RFECV оптимално
+     - 10
+     - 0,8962
+     - 0,8746
+     - 0,7994
+     - 0,8353
+     - 0,9419
+   * - Top 15 по RF важности
+     - 15
+     - 0,8991
+     - 0,8803
+     - 0,8028
+     - 0,8398
+     - 0,9420
+   * - Top 10 по RF важности
+     - 10
+     - 0,8952
+     - 0,8721
+     - 0,7990
+     - 0,8340
+     - 0,9431
 
-   # Чување резултата
-   results_comparison_df.to_csv('../reports/feature_selection_evaluation.csv', index=False)
-   print("\n✓ Резултати сачувани у: ../reports/feature_selection_evaluation.csv")
+.. _figure-fs-tradeoff:
 
-   # Визуализација 1: Trade-off између броја обележја и перформанси
-   fig, axes = plt.subplots(1, 2, figsize=(18, 7))
+.. figure:: images/feature_selection_tradeoff.png
+   :width: 90%
+   :align: center
 
-   # График 1: Scatter plot - Број обележја vs F1-Score
-   scatter = axes[0].scatter(
-       results_comparison_df['Број обележја'],
-       results_comparison_df['F1-Score'],
-       s=300,
-       c=results_comparison_df['F1-Score'],
-       cmap='RdYlGn',
-       alpha=0.7,
-       edgecolor='black',
-       linewidth=2
+   Trade-off: број обележја наспрам перформансе (*F1*).
+
+.. _figure-fs-metrics-comparison:
+
+.. figure:: images/feature_selection_metrics_comparison.png
+   :width: 90%
+   :align: center
+
+   Поређење свих метрика по скупу обележја.
+
+Резултати у :numref:`table-fs-evaluation`, :numref:`figure-fs-tradeoff` и :numref:`figure-fs-metrics-comparison` показују да једино скуп "Заједничка (6/6 метода)" приметно заостаје (*F1* = 0,80) — шест најконзистентнијих обележја сама по себи нису довољна. Свих осталих пет скупова, укључујући пун скуп од 17 обележја, групишу се у уском распону *F1* = 0,833–0,840 и *AUC* ≈ 0,94. Нумерички "најбољи" је "Top 15 по RF важности" (*F1* = 0,8398), али разлика у односу на пун скуп (*F1* = 0,8334) је свега 0,006 — реда величине варијације коју бисмо очекивали и од саме случајности једног *train/test* дељења, а не поуздан доказ стварне предности мањег скупа.
+
+
+Валидација: оптимизовани модел из поглавља о моделима на RFECV скупу обележја
+-----------------------------------------------------------------------------
+
+Претходна евалуација користила је један исти, неоптимизовани *Random Forest* модел за сваки скуп обележја — коректан приступ за поређење скупова обележја међу собом, али овако не видимо какву би цену та иста редукција обележја имала за **стварни**, већ оптимизовани модел из :ref:`поглавља о моделима <hotel_modeli>`. Зато сада понављамо исти, већ пронађени модел (``RandomizedSearchCV`` резултат: ``n_estimators=100, max_depth=20, max_features='log2', min_samples_split=5, min_samples_leaf=1``) и тренирамо га два пута — једном на свих 17 обележја (идентично поглављу о моделима), једном само на 10 обележја које је препоручио *RFECV* — и поштено упоређујемо резултат на истом тест скупу.
+
+.. code-block:: python
+   :linenos:
+
+   best_rf_params = dict(
+       n_estimators=100, min_samples_split=5, min_samples_leaf=1,
+       max_features='log2', max_depth=20, random_state=42, n_jobs=-1
    )
 
-   # Анотације
-   for idx, row in results_comparison_df.iterrows():
-       axes[0].annotate(
-           row['Скуп обележја'],
-           (row['Број обележја'], row['F1-Score']),
-           fontsize=9,
-           ha='center',
-           xytext=(0, 10),
-           textcoords='offset points',
-           bbox=dict(boxstyle='round,pad=0.3', facecolor='yellow', alpha=0.3)
-       )
+   rf_full = RandomForestClassifier(**best_rf_params)
+   rf_full.fit(X_train, y_train)
 
-   axes[0].set_xlabel('Број обележја', fontsize=12)
-   axes[0].set_ylabel('F1-Score', fontsize=12)
-   axes[0].set_title('Trade-off: Број обележја vs Перформансе (F1-Score)',
-                     fontsize=13, fontweight='bold')
-   axes[0].grid(linestyle='--', alpha=0.5)
-   plt.colorbar(scatter, ax=axes[0], label='F1-Score')
+   rf_rfecv = RandomForestClassifier(**best_rf_params)
+   rf_rfecv.fit(X_train[selected_features_rfecv], y_train)
 
-   # График 2: Bar plot за све метрике
-   x_pos = np.arange(len(results_comparison_df))
-   width = 0.15
-   metrics = ['Accuracy', 'Precision', 'Recall', 'F1-Score', 'ROC-AUC']
-   colors_metrics = ['#1f77b4', '#ff7f0e', '#2ca02c', '#d62728', '#9467bd']
+.. _table-fs-validation:
 
-   for i, metric in enumerate(metrics):
-       axes[1].bar(
-           x_pos + i * width,
-           results_comparison_df[metric],
-           width,
-           label=metric,
-           color=colors_metrics[i],
-           edgecolor='black',
-           alpha=0.8
-       )
+.. list-table:: Исти (оптимизовани) RF модел — пун скуп наспрам RFECV скупа обележја
+   :widths: 34 14 14 14 14 14 14
+   :header-rows: 1
+   :stub-columns: 1
+   :class: left-align-first-col no-scroll
 
-   axes[1].set_xlabel('Скуп обележја', fontsize=12)
-   axes[1].set_ylabel('Вредност метрике', fontsize=12)
-   axes[1].set_title('Поређење свих метрика за различите скупове обележја',
-                     fontsize=13, fontweight='bold')
-   axes[1].set_xticks(x_pos + width * 2)
-   axes[1].set_xticklabels(results_comparison_df['Скуп обележја'], rotation=30, ha='right')
-   axes[1].legend(loc='lower right', fontsize=10)
-   axes[1].set_ylim([0.75, 1.0])
-   axes[1].grid(axis='y', linestyle='--', alpha=0.5)
+   * - Модел
+     - Бр. обележја
+     - Accuracy
+     - F1 (weighted)
+     - AUC
+     - Precision (Canceled)
+     - Recall (Canceled)
+   * - RF, пун скуп (поглавље 10)
+     - 17
+     - 0,8949
+     - 0,8936
+     - 0,9429
+     - 0,87
+     - 0,80
+   * - RF, RFECV скуп
+     - 10
+     - 0,8906
+     - 0,8892
+     - 0,9418
+     - 0,87
+     - 0,79
 
-   plt.tight_layout()
-   plt.savefig('../reports/images/feature_selection_performance_evaluation.png', dpi=300)
-   plt.show()
+Прва ствар коју :numref:`table-fs-validation` потврђује је да модел трениран на пуном скупу обележја добија идентичне резултате (Accuracy = 0,8949, AUC = 0,9429) онима из поглавља о моделима — доказ да је скуп обележја и поступак енкодирања у овом поглављу потпуно усклађен са оним коришћеним тамо.
 
-   # Проналажење најбољег скупа обележја
-   best_row = results_comparison_df.loc[results_comparison_df['F1-Score'].idxmax()]
-   print(f"\n\n{'='*70}")
-   print("НАЈБОЉИ СКУП ОБЕЛЕЖЈА:")
-   print(f"{'='*70}")
-   print(f"  Назив: {best_row['Скуп обележја']}")
-   print(f"  Број обележја: {int(best_row['Број обележја'])}")
-   print(f"  F1-Score: {best_row['F1-Score']:.4f}")
-   print(f"  Accuracy: {best_row['Accuracy']:.4f}")
-   print(f"  ROC-AUC: {best_row['ROC-AUC']:.4f}")
+Када исти модел тренирамо само на 10 обележја које је препоручио *RFECV*, перформансе благо опадају: *accuracy* за 0,43 процентна поена (0,8949 → 0,8906), *F1* (*weighted*) за 0,44 поена, *AUC* за свега 0,0011, а *recall* за класу *Canceled* за један процентни поен (0,80 → 0,79); *precision* остаје непромењена (0,87). Ово је реалан, мали компромис између комплексности и перформанси, а не бесплатно побољшање — за разлику од претходне, грубе евалуације (где су поједини редуковани скупови изгледали подједнако добро или чак маргинално боље од пуног скупа), стварни оптимизовани модел показује да пун скуп остаје (благо) бољи. 
+
+**Разлика је ипак довољно мала да је, у пракси, одрицање од седам обележја ради готово упола бржег тренирања и закључивања (енг. inference) — уз губитак од само једног процентног поена Recall-а — сасвим оправдана одлука, под условом да се та цена свесно прихвати, а не прећути.**
 
 
 Закључак и финалне препоруке
 ----------------------------
 
-На основу спроведене анализе различитих метода селекције обележја и њихове евалуације, можемо извести следеће закључке:
+На основу спроведене анализе различитих метода селекције обележја и њихове евалуације, можемо извести следећа кључна запажања:
 
-**Кључна запажања:**
+* **консистентност метода** — шест обележја (*lead_time*, *has_special_requests*, *avg_price_per_room*, *market_segment_type_Online*, *no_of_week_nights*, и *no_of_weekend_nights*) идентификовано је кроз свих шест метода и то су неспорно најважнија обележја у скупу;
 
-1. **Консистентност метода**: Обележја која су идентификована као важна од стране ВЕЋИНЕ метода (>=4/6) показују се као најробуснији избор.
+* **компромис између комплексности и перформанси** — крива *RFECV*-а (:numref:`figure-fs-rfecv`) показује да перформансе практично стагнирају након 6-10 обележја, тако да додатних седам обележја доноси само маргинални прираст;
 
-2. **Trade-off између комплексности и перформанси**: Резултати показују да након одређеног броја обележја (обично 10-15), додавање више обележја доноси све мањи прираст у перформансама, а повећава ризик од преучавања.
+* **поштена цена поједностављивања** — валидација на стварном, оптимизованом RF моделу (:numref:`table-fs-validation`) показује да подскуп од 10 обележја кошта око 0,4 процентна поена *Accuracy/F1* и један поен *Recall*-а у односу на пун скуп од 17 обележја, али доноси готово упола брже тренирање и закључивање, што је у пракси често вредан компромис;
 
-3. **Топ обележја**: Без обзира на коришћену методу, следећа обележја се доследно појављују као најважнија:
-   - ``lead_time`` - време између резервације и доласка
-   - ``avg_price_per_room`` - просечна цена по соби
-   - ``no_of_special_requests`` - број специјалних захтева
-   - Обележја везана за ``market_segment_type`` (нарочито Online)
-   - Обележја везана за број одраслих и дужину боравка
+* **топ обележја** — без обзира на коришћену методу, следећа обележја се доследно појављују као најважнија: 
 
-**Финална препорука:**
+    - *lead_time* — време између резервације и доласка;
+    - *avg_price_per_room* — просечна цена по соби;
+    - *has_special_requests* — да ли гост има специјалне захтеве;
+    - *market_segment_type_Online* — да ли је резервација извршена online каналом.
 
-За даљи рад препоручујемо коришћење скупа обележја идентификованог **RFECV методом** из следећих разлога:
+.. admonition:: Финална препорука
+   :class: teorija
 
-✓ **Оптимизован избор**: RFECV користи унакрсну валидацију да аутоматски пронађе оптималан број обележја
+   Нема једног, универзално "тачног" одговора — избор зависи од приоритета:
 
-✓ **Баланс**: Постиже одличан баланс између перформанси модела и једноставности
+   - aко је циљ **максимална предиктивна тачност** и брзина тренирања/закључивања није критична, задржати пун скуп од 17 обележја (модел из поглавља о моделима, *AUC = 0,9429*) остаје најбољи избор;
 
-✓ **Смањен ризик од преучавања**: Елиминише обележја која уносе шум без значајног доприноса
+   - aко је циљ **једноставност, брже тренирање и лакша продукција** уз готово незнатну цену (≤0,5 процентна поена *Accuracy/AUC*, 1 поен за *Recall*), скуп од 10 обележја које препоручује *RFECV* представља оправдан и добро утемељен избор, јер њихов број није произвољно одабран, већ одређен унакрсном валидацијом.
 
-✓ **Брже тренирање**: Мањи број обележја значи брже тренирање и предикцију
+.. admonition:: Пословни увиди
+   :class: teorija
 
-✓ **Боља генерализација**: Модел са мање, али релевантних обележја боље генерализује на нове податке
+   Анализа важности обележја пружа вредне пословне увиде:
 
-**Пословни увиди:**
+   - **lead time је критичан** — гости који резервишу у последњи тренутак ређе отказују. *Стратегија:* понудити попусте за раније резервације;
 
-Анализа важности обележја пружа вредне пословне увиде:
+   - **цена игра улогу** — скупље резервације имају другачије обрасце отказивања. *Стратегија:* флексибилне политике отказивања за скупље собе;
 
-- **Lead time је критичан**: Гости који резервишу у последњи тренутак ређе отказују. Стратегија: понудити попусте за раније резервације.
+   - **online канал је ризичнији** — *online* резервације имају већу стопу отказивања. *Стратегија:* строжији услови отказивања за *online* резервације;
 
-- **Цена игра улогу**: Скупље резервације имају другачије обрасце отказивања. Стратегија: флексибилне политике отказивања за скупље собе.
+   - **специјални захтеви су индикатор** — гости са више специјалних захтева ређе отказују (већа посвећеност, потврђено и *Lasso* коефицијентом −0,99). *Стратегија:* олакшати процес постављања захтева.
 
-- **Online канал је ризичнији**: Online резервације имају већу стопу отказивања. Стратегија: строжији услови отказивања за online резервације.
+**Да је ово стварно комерцијално ангажовање, а не вежба у уџбенику, клијенту бисмо саветовали следеће кораке:**
 
-- **Специјални захтеви су индикатор**: Гости са више специјалних захтева ређе отказују (већа посвећеност). Стратегија: олакшати процес постављања захтева.
+ 1. донети свесну одлуку о производном скупу обележја — пун (17, максимална тачност) или *RFECV* (10, брзина уз занемарљив губитак) — у зависности од ограничења и захтева које је поставио клијент (на пример, кашњење, трошак закључивања, ресурси за тренирање, итд.);
+ 2. уколико се изабере редуковани скуп, вредело би поново покренути ``RandomizedSearchCV`` директно на том скупу — хиперпараметри оптимални за 17 обележја нису нужно оптимални и за 10;
+ 3. поставити модел у продукцију са одабраним обележјима;
+ 4. пратити перформансе модела и периодично поновити анализу селекције обележја.
 
-**Следећи кораци:**
-
-1. Тренирати финалне моделе користећи оптимални скуп обележја
-2. Имплементирати hyperparameter tuning на редукованом скупу
-3. Поставити модел у продукцију са одабраним обележјима
-4. Пратити перформансе модела и периодично поновити анализу селекције обележја
-
-**Напомена о одржавању:**
-
-Важност обележја може се мењати током времена због промена у понашању гостију, тржишних услова или промене у пословању хотела. Препоручује се периодично поновно извршавање анализе селекције обележја (нпр. сваких 6 месеци) како би се осигурало да модел остаје релевантан и тачан.
+Важност обележја може се мењати током времена због промена у понашању гостију, тржишних услова или промена у пословању хотела. Препоручује се периодично поновно извршавање анализе селекције обележја (нпр. сваких 6 месеци) како би се осигурало да модел остаје релевантан и тачан.
