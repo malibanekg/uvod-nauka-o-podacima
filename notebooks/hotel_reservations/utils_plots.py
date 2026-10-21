@@ -1,13 +1,15 @@
 import matplotlib.pyplot as plt
 import seaborn as sns
-import numpy as np
 import pandas as pd
-from sklearn.preprocessing import OneHotEncoder
-from IPython.display import display
+import os
 
 
-# ВИЗУЕЛИЗАЦИЈА ПОДАТАКА ============================================================
-def plot_histogram(data, column, kde=True, binwidth=1, add_percentage=True):
+IMAGE_PATH = '../../hotel-reservations/images'
+os.makedirs(IMAGE_PATH, exist_ok=True)
+
+
+# ВИЗУЕЛИЗАЦИЈА ПОДАТАКА ===================================================================
+def plot_histogram(data, column, kde=True, binwidth=1, add_percentage=True, save_file=True):
     """
     Plots a histogram for the specified column in the dataset.
     
@@ -15,13 +17,13 @@ def plot_histogram(data, column, kde=True, binwidth=1, add_percentage=True):
         data (DataFrame): The dataset containing the column.
         column (str): The name of the column to plot.
     """
-    plt.figure(figsize=(10, 5))
+    plt.figure(figsize=(10, 6))
     sns.histplot(data[column], kde=kde, binwidth=binwidth,
                  binrange=(min(data[column]), max(data[column]) + 1), 
                  kde_kws={'bw_adjust': 8})
-    plt.title(f'Distribution of {column}')
+    plt.title(f'Расподела колоне {column}')
     plt.xlabel(column.replace('_', ' ').capitalize())
-    plt.ylabel('Frequency')
+    plt.ylabel('Фреквенција')
     
     # Count the number of records in each bin
     value_counts = data[column].value_counts()
@@ -36,6 +38,13 @@ def plot_histogram(data, column, kde=True, binwidth=1, add_percentage=True):
     
     # Set the x-ticks to be increased by 1
     plt.xticks(range(min(data[column]), max(data[column]) + 1))
+
+    if save_file:
+        plt.savefig(
+            os.path.join(IMAGE_PATH, f'histogram_{column}.png'),
+            bbox_inches='tight', 
+            dpi=150
+        )
 
     plt.show()
 
@@ -64,20 +73,18 @@ def plot_histogram_and_boxplot(data, column, kde=True):
     plt.show()
 
 
-def plot_boxplot(data, column, title=None, filename=None, hue_labels=None, show_legend=True):
+def plot_barplot(data, column, title=None, hue_labels=None, show_legend=True, save_file=True):
     """
-    Plots a boxplot for the specified column in the dataset.
+    Plots a bar plot (count plot) for the specified column in the dataset.
 
     Parameters:
         data (DataFrame): The dataset containing the column.
         column (str): The name of the column to plot.
         title (str, optional): The title for the plot.
-        filename (str, optional): The name of the file to save the plot as a PNG image.
-        value_labels (dict, optional): Mapping of original values to display labels,
-            e.g. {0: 'No', 1: 'Yes'}.
-        hue (str, optional): Column name to use as hue (grouping). Defaults to column itself.
         hue_labels (dict, optional): Mapping of hue values to legend labels,
             e.g. {0: 'Not Canceled', 1: 'Canceled'}.
+        show_legend (bool, optional): Whether to display the legend. Defaults to True.
+        save_file (bool, optional): Whether to save the plot as a PNG file. Defaults to True.
     """
     plot_data = data.copy()
 
@@ -89,7 +96,7 @@ def plot_boxplot(data, column, title=None, filename=None, hue_labels=None, show_
     order = plot_data[column].value_counts().index.tolist()
 
     # Исцртавање фреквенције сваке јединствене вредности у колони column
-    plt.figure(figsize=(10, 5))
+    plt.figure(figsize=(12, 6))
     ax = sns.countplot(
         x=column,
         data=plot_data,
@@ -97,6 +104,8 @@ def plot_boxplot(data, column, title=None, filename=None, hue_labels=None, show_
         hue=hue_col,
         order=order
     )
+
+    ax.margins(y=0.10)
 
     if show_legend:
         ax.legend(title=column.replace('_', ' ').capitalize())
@@ -120,42 +129,57 @@ def plot_boxplot(data, column, title=None, filename=None, hue_labels=None, show_
         percentage = '{:.2f}%'.format(100 * count / total)
         x = p.get_x() + p.get_width() / 2
         y = p.get_height()
-        ax.annotate(f'{int(count)} ({percentage})', (x, y), ha='center', va='bottom', fontsize=10)
+        ax.annotate(f'{int(count)} ({percentage})', (x, y), ha='center', va='bottom', fontsize=12)
 
     ax.yaxis.grid(False)
     ax.set_facecolor('white')
 
     # Save the plot as a PNG file
     # чување графикона као PNG фајла
-    if filename:
-        plt.savefig(f'../reports/images/{filename}.png')
+    if save_file:
+        plt.savefig(
+            os.path.join(IMAGE_PATH, f'barplot_{column}.png'),
+            bbox_inches='tight', 
+            dpi=150
+        )
 
     # Show the plot
     # приказивање графикона
-    plt.xticks(fontsize=10)
-    plt.yticks(fontsize=10)
+    plt.xticks(fontsize=12)
+    plt.yticks(fontsize=12)
     plt.show()
 
 
-def plot_crosstab_distribution(data, column, save_file=False):
+def plot_crosstab_distribution(data, column, save_file=True, label_font_size=10, add_percentage=True):
     """
     Plots the distribution of a categorical column against the booking status.
     Parameters:
         data (DataFrame): The dataset containing the column.
         column (str): The name of the categorical column to plot.
-        save_file (bool): Whether to save the plot as a PNG file. Default is False.
+        save_file (bool): Whether to save the plot as a PNG file. Default is True.
+        label_font_size (int): The font size for the labels. Default is 10.
+        add_percentage (bool): Whether to display the row percentage (share within
+            each category of `column`) below the count on top of each bar. Default is True.
     """
 
     plt.figure(figsize=(10, 6))
-    ax = pd.crosstab(
+    crosstab = pd.crosstab(
         index=data[column],
         columns=data['booking_status']
-    ).plot(
+    )
+    ax = crosstab.plot(
         kind='bar',
         stacked=False,  # Set stacked to False
         figsize=(10, 6),
+        width=0.9,  # Wider bars for a fuller look
         colormap='Set1'  # Use a color scheme instead of specifying colors
     )
+
+    # Add extra headroom above the tallest bar so its label doesn't
+    # get clipped by the top border of the plot
+    # Додавање додатног простора изнад највишег стуба да се његова
+    # ознака не би сецкала на горњој ивици графика
+    ax.margins(y=0.15)
 
     # Rotate x-axis labels
     # Ротација ознака x-осе
@@ -165,15 +189,36 @@ def plot_crosstab_distribution(data, column, save_file=False):
     # Постављање назива y-ознаке на "count"
     ax.set_ylabel('count')
 
-    # Add count labels on top of each bar
-    # Додавање ознака броја на врх сваке траке
-    for p in ax.patches:
-        count = p.get_height()
-        if count == 0:
-            continue
-        x = p.get_x() + p.get_width() / 2
-        y = p.get_height()
-        ax.annotate(f'{int(count)}', (x, y), ha='center', va='bottom')
+    # Row (per-category) percentages, so that even categories with a small total
+    # get a meaningful percentage instead of a near-zero share of the whole dataset
+    # Процент унутар реда (категорије), да и категорије са малим бројем
+    # појављивања добију смислен проценат, а не занемарљив удео у целом скупу
+    row_percentages = crosstab.div(crosstab.sum(axis=1), axis=0) * 100
+
+    # Add count (and, optionally, row percentage) labels on top of each bar.
+    # The label is placed ABOVE the bar (not inside it) and split into two short
+    # lines, so it stays legible even for very narrow/short bars.
+    # Додавање ознака броја (и, опционо, процента унутар реда) на врх сваке траке.
+    # Ознака се исписује ИЗНАД траке (не унутар ње) и у два кратка реда,
+    # тако да остаје читљива и за уске/ниске траке.
+    for container, col in zip(ax.containers, crosstab.columns):
+        for bar, category in zip(container, crosstab.index):
+            count = bar.get_height()
+            if count == 0:
+                continue
+            x = bar.get_x() + bar.get_width() / 2
+            y = bar.get_height()
+            if add_percentage:
+                percentage = row_percentages.loc[category, col]
+                label = f'{int(count)}\n({percentage:.1f}%)'
+            else:
+                label = f'{int(count)}'
+            ax.annotate(
+                label, (x, y),
+                ha='center', va='bottom',
+                fontsize=label_font_size, 
+                linespacing=1.4
+            )
 
     # Add a title to the plot
     # Додавање наслова графикону
@@ -186,57 +231,12 @@ def plot_crosstab_distribution(data, column, save_file=False):
     # Save the plot as a PNG file
     # Чување графикона као PNG фајла
     if save_file:
-        plt.savefig(f'../reports/images/{column}_vs_booking_status.png')
+        plt.savefig(
+            os.path.join(IMAGE_PATH, f'crosstab_{column}.png'),
+            bbox_inches='tight',
+            dpi=150
+        )
 
     # Show the plot
     # Приказивање графикона
     plt.show()
-
-
-# ТРАНСФОРМАЦИЈА ПОДАТАКА ===============================================================
-
-
-def apply_ohe(train, test, column, drop='first', handle_unknown='ignore', show_head=False):
-    """
-    Fits OneHotEncoder on train, transforms both train and test,
-    and replaces the original column with the encoded columns.
-
-    Parameters:
-        train (DataFrame): Training dataset.
-        test (DataFrame): Test dataset.
-        column (str): Column name to encode.
-        drop (str): Category dropping strategy. Default 'first'.
-        handle_unknown (str): How to handle unknown categories in test. Default 'ignore'.
-        show_head (bool): Whether to display head() of both DataFrames after encoding.
-
-    Returns:
-        (train, test, encoder): Updated DataFrames and the fitted encoder.
-
-    Example:
-        train, test, enc = apply_ohe(train, test, 'no_of_weekend_nights')
-        train, test, enc = apply_ohe(train, test, 'type_of_meal_plan', show_head=True)
-    """
-    enc = OneHotEncoder(drop=drop, handle_unknown=handle_unknown, sparse_output=False)
-    enc.fit(train[[column]])
-
-    col_names = enc.get_feature_names_out([column])
-
-    train_encoded = pd.DataFrame(
-        enc.transform(train[[column]]).astype('int64'),
-        columns=col_names,
-        index=train.index
-    )
-    train = pd.concat([train, train_encoded], axis=1).drop(column, axis=1)
-
-    test_encoded = pd.DataFrame(
-        enc.transform(test[[column]]).astype('int64'),
-        columns=col_names,
-        index=test.index
-    )
-    test = pd.concat([test, test_encoded], axis=1).drop(column, axis=1)
-
-    if show_head:
-        display(train.head())
-        display(test.head())
-
-    return train, test, enc
