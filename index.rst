@@ -15,6 +15,7 @@
    projekat-ciklus/index.rst
    python-uvod/index.rst
    hotel-reservations/index.rst
+   zakljucak/index.rst
    literatura/literatura.rst
 
 .. image:: by-sa.svg
