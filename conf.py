@@ -117,9 +117,35 @@ pygments_style = 'sphinx'
 
 # -- Options for HTML output -------------------------------------------------
 
+def _patch_latex_admonition_colors(app):
+    # Sphinx hardkoduje generički ".. admonition::" (bez obzira na :class:)
+    # na LaTeX tip "note" (sphinx/writers/latex.py, visit_admonition) — sam
+    # :class: se u PDF-u inače potpuno ignoriše (za razliku od HTML-a, gde
+    # postaje CSS klasa). Ovde ga čitamo i za :class: zadatak preusmeravamo
+    # na LaTeX tip "warning" isključivo radi njegove boje/stila (podešene
+    # preko \sphinxsetup u conf.py); "teorija" i sve ostalo ostaje na
+    # podrazumevanom "note" tipu, kao i pre ove izmene.
+    if app.builder.name != 'latex':
+        return
+    from sphinx.writers.latex import LaTeXTranslator
+
+    def visit_admonition(self, node):
+        notice_type = 'warning' if 'zadatak' in node.get('classes', []) else 'note'
+        self.body.append('\n\\begin{sphinxadmonition}{%s}' % notice_type)
+        self.no_latex_floats += 1
+
+    def depart_admonition(self, node):
+        self.body.append('\\end{sphinxadmonition}\n')
+        self.no_latex_floats -= 1
+
+    LaTeXTranslator.visit_admonition = visit_admonition
+    LaTeXTranslator.depart_admonition = depart_admonition
+
+
 def setup(app):
     app.add_js_file('copybutton.js')
     app.add_js_file('caption-colon.js')
+    app.connect('builder-inited', _patch_latex_admonition_colors)
 
 # The theme to use for HTML and HTML Help pages.  See the documentation for
 # a list of builtin themes.
@@ -197,6 +223,14 @@ latex_elements = {
 % frontmatter/mainmatter podrska za report klasu
 \makeatletter
 \newif\if@mainmatter \@mainmattertrue
+% Prikazani broj poglavlja drzimo u posebnom brojacu (sphinxvizchapter),
+% odvojenom od pravog LaTeX brojaca \chapter-a. Hyperref za PDF bookmark-ove
+% i destinacije interno koristi pravi \chapter brojac, pa bismo njegovim
+% resetovanjem (na primer radi numerisanja "Uvod" kao poglavlja 1) izazvali
+% sudar sa Predgovorom (koji takodje dobija vrednost 1 pre reseta), usled
+% cega klik na "Uvod" u PDF-u otvara Predgovor. Zato se pravi brojac NIKADA
+% ne resetuje - samo se vidljivi broj racuna odvojeno.
+\newcounter{sphinxvizchapter}
 \newcommand{\frontmatter}{%
     \cleardoublepage
     \@mainmatterfalse
@@ -206,14 +240,23 @@ latex_elements = {
     \cleardoublepage
     \@mainmattertrue
     \pagenumbering{arabic}%
-    \setcounter{chapter}{0}%
+    \setcounter{sphinxvizchapter}{0}%
 }
-\renewcommand{\thechapter}{\if@mainmatter\arabic{chapter}\fi}
+\renewcommand{\thechapter}{\if@mainmatter\arabic{sphinxvizchapter}\fi}
+\let\sphinxorigchapter\chapter
+\renewcommand{\chapter}{%
+    \if@mainmatter\stepcounter{sphinxvizchapter}\fi
+    \sphinxorigchapter
+}
 % Prevod poruka za prelom code-block-ova preko stranica
 \renewcommand*\literalblockcontinuedname{настављено са претходне стране}
 \renewcommand*\literalblockcontinuesname{наставак на следећој страни}
-% Stil hedera: ukloni bold, smanji font
-\renewcommand{\py@HeaderFamily}{\small\normalfont}
+% Stil naslova sekcija/hedera: ukloni bold (zadrzi normalfont), ali NE diraj
+% velicinu fonta ovde — \py@HeaderFamily deli i \titleformat{\section}/
+% \subsection}/\subsubsection} (sphinxlatexstyleheadings.sty), pa bi \small
+% ovde poništio njihove \Large/\large/\normalsize postavke i sve naslove
+% sveo na istu (malu) veličinu.
+\renewcommand{\py@HeaderFamily}{\normalfont}
 \makeatother
 
 % Prilagođen heder/futer: u hederu samo naslov poglavlja (nivo 1, bez broja
@@ -229,12 +272,20 @@ latex_elements = {
   \renewcommand{\footrulewidth}{0pt}
 }
 
-% Zamena senčenja: code-block dobija belu pozadinu (okvir ostaje), a
-% admonition-boksovi (.. admonition::, npr. "teorija", "zadatak") dobijaju
-% sivo senčenje koje je ranije imao code-block.
+% Zamena senčenja: code-block dobija belu pozadinu (okvir ostaje).
+% Admonition boksovi dobijaju dve različite boje umesto jedinstvene sive:
+% "teorija" (generički .. admonition:: bez posebnog preusmeravanja) ide
+% kroz LaTeX "note" tip, a "zadatak" je preusmeren (videti setup() niže,
+% _patch_latex_admonition_colors) na "warning" tip — koristimo ga ISKLJUČИВО
+% zbog njegovog LaTeX stila (prelom sadržaja preko više strana), bez ikakvog
+% "Упозорење:" teksta, jer se naslov generičkog admonition-a nikad ne
+% prefiksuje automatski (to važi samo za prave .. warning:: direktive).
 \sphinxsetup{
   VerbatimColor={rgb}{1,1,1},
-  noteBgColor={gray}{0.95}
+  noteBorderColor={HTML}{2980B9},
+  noteBgColor={HTML}{EAF4FB},
+  warningBorderColor={HTML}{7E84F7},
+  warningBgColor={HTML}{E5E5FF}
 }
 ''',
     'fncychap': r'\usepackage[Bjornstrup]{fncychap}',
@@ -317,7 +368,7 @@ CIP - Каталогизација у публикацији
     Крагујевац : Природно-математички факултет, 2023 
     (Ниш : Графика Галеб). - II, XXX стр. : илустр. ; 25 cm
 
-Tiraž 70. - Библиографија: стр. XXX-XXX и уз текст.
+Тираж 70. - Библиографија: стр. XXX-XXX и уз текст.
 
 ISBN XXX-XX-XXXX-XXX-X
 
