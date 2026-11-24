@@ -19,3 +19,4 @@
    9-metrike.rst
    10-modeli.rst
    11-feature-selection.rst
+   12-produkcija.rst
