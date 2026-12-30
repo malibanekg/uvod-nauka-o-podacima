@@ -47,11 +47,13 @@
     indices_values_swapped = data[(data['no_of_adults'] == 0) & (data['no_of_children'] != 0)].index
 
     # Заменити вредности колона 'no_of_adults' и 'no_of_children'
-    data.loc[indices_values_swapped, ['no_of_adults', 'no_of_children']] = (
-        data.loc[indices_values_swapped, ['no_of_children', 'no_of_adults']].values
+    data.loc[indices_values_swapped, ['no_of_adults', 'no_of_children']] = 
+    (
+      data.loc[indices_values_swapped, ['no_of_children', 'no_of_adults']].values
     )
 
-    # Проверити да ли постоје резервације где је број одраслих 0, а број деце различит од 0
+    # Проверити да ли постоје резервације где је број одраслих 0, а
+    # број деце различит од 0
     data[(data['no_of_adults'] == 0) & (data['no_of_children'] != 0)].shape
 
 Приказани код потврђује успешно исправљање системских грешака у комбинацији броја одраслих и деце.
@@ -89,7 +91,7 @@
 Логичка валидација просечне цене собе
 -------------------------------------
 
-С обзиром на то да је *avg_price_per_room* непрекидно нумеричко обележје, један од најефикаснијих начина за идентификацију потенцијалних аномалија је приказ боксплота (:numref:`fig-boxplot-avg-price-per-room`). Овај приказ омогућава брзу визуелну детекцију екстремних вредности које значајно одступају од интерквартилног опсега, што је кључно за даљу евалуацију њихове статистичке релевантности:
+С обзиром на то да је *avg_price_per_room* непрекидно нумеричко обележје, један од најефикаснијих начина за идентификацију потенцијалних нетипичних вредности је приказ боксплота (:numref:`fig-boxplot-avg-price-per-room`). Овај приказ омогућава брзу визуелну детекцију екстремних вредности које значајно одступају од интерквартилног опсега, што је кључно за даљу евалуацију њихове статистичке релевантности:
 
 .. code-block:: python
     :linenos:
@@ -132,8 +134,8 @@
     :linenos:
 
     print(f"Почетни скуп: {data.shape}")
-    mask = zero_avg_price_per_room['market_segment_type'] != 'Complementary'
-    index = zero_avg_price_per_room[mask].index
+    mask=zero_avg_price_per_room['market_segment_type'] != 'Complementary'
+    index=zero_avg_price_per_room[mask].index
     print("Број редова који треба избрисати:", len(index))
 
     data = data.drop(index)
@@ -155,7 +157,7 @@
     :linenos:
 
     # Проверити да ли постоје записи са датумом доласка 29. фебруар
-    feb29 = data[(data['arrival_month'] == 2) & (data['arrival_date'] == 29)]
+    feb29 = data[(data['arrival_month']==2) & (data['arrival_date']==29)]
     print(f"Број записа са 29. фебруаром: {len(feb29)}")
 
     # Избацити такве записе

@@ -1,3 +1,7 @@
+.. raw:: latex
+
+   \addtocontents{toc}{\protect\newpage}
+
 .. _python_uvod:
 
 ***********************************************
