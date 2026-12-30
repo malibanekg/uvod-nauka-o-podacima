@@ -9,21 +9,23 @@ os.makedirs(IMAGE_PATH, exist_ok=True)
 
 
 # ВИЗУЕЛИЗАЦИЈА ПОДАТАКА ===================================================================
-def plot_histogram(data, column, kde=True, binwidth=1, add_percentage=True, save_file=True):
+def plot_histogram(data, column, kde=True, binwidth=1, add_percentage=True, label_font_size=12, save_file=True, file_name=None):
     """
     Plots a histogram for the specified column in the dataset.
-    
+
     Parameters:
         data (DataFrame): The dataset containing the column.
         column (str): The name of the column to plot.
+        file_name (str, optional): Custom file name to save the plot as (e.g. 'my_plot.png').
+            If not provided, defaults to 'histogram_{column}.png'.
     """
-    plt.figure(figsize=(10, 6))
+    plt.figure(figsize=(10, 5))
     sns.histplot(data[column], kde=kde, binwidth=binwidth,
                  binrange=(min(data[column]), max(data[column]) + 1), 
                  kde_kws={'bw_adjust': 8})
     plt.title(f'Расподела колоне {column}')
-    plt.xlabel(column.replace('_', ' ').capitalize())
-    plt.ylabel('Фреквенција')
+    plt.xlabel(column.replace('_', ' ').capitalize(), fontsize=label_font_size)
+    plt.ylabel('Фреквенција', fontsize=label_font_size)
     
     # Count the number of records in each bin
     value_counts = data[column].value_counts()
@@ -36,13 +38,14 @@ def plot_histogram(data, column, kde=True, binwidth=1, add_percentage=True, save
         label = f"{count} ({percentage:.2f}%)" if add_percentage else f"{count}"
         plt.text(bin_center, count, label, ha='center', va='bottom')
     
-    # Set the x-ticks to be increased by 1
-    plt.xticks(range(min(data[column]), max(data[column]) + 1))
+    # Set the x-ticks to be increased by 1 (only for integer columns)
+    if data[column].dtype in ['int64', 'int32']:
+        plt.xticks(range(int(min(data[column])), int(max(data[column])) + 1))
 
     if save_file:
         plt.savefig(
-            os.path.join(IMAGE_PATH, f'histogram_{column}.png'),
-            bbox_inches='tight', 
+            os.path.join(IMAGE_PATH, file_name or f'histogram_{column}.png'),
+            bbox_inches='tight',
             dpi=150
         )
 
@@ -73,7 +76,7 @@ def plot_histogram_and_boxplot(data, column, kde=True):
     plt.show()
 
 
-def plot_barplot(data, column, title=None, hue_labels=None, show_legend=True, save_file=True):
+def plot_barplot(data, column, title=None, hue_labels=None, show_legend=True, label_font_size=12, legend_font_size=None, save_file=True, file_name=None):
     """
     Plots a bar plot (count plot) for the specified column in the dataset.
 
@@ -84,8 +87,13 @@ def plot_barplot(data, column, title=None, hue_labels=None, show_legend=True, sa
         hue_labels (dict, optional): Mapping of hue values to legend labels,
             e.g. {0: 'Not Canceled', 1: 'Canceled'}.
         show_legend (bool, optional): Whether to display the legend. Defaults to True.
+        legend_font_size (int, optional): Font size for the legend text and title.
+            Defaults to label_font_size if not provided.
         save_file (bool, optional): Whether to save the plot as a PNG file. Defaults to True.
+        file_name (str, optional): Custom file name to save the plot as (e.g. 'my_plot.png').
+            If not provided, defaults to 'barplot_{column}.png'.
     """
+    legend_font_size = legend_font_size or label_font_size
     plot_data = data.copy()
 
     hue_col = column
@@ -108,16 +116,16 @@ def plot_barplot(data, column, title=None, hue_labels=None, show_legend=True, sa
     ax.margins(y=0.10)
 
     if show_legend:
-        ax.legend(title=column.replace('_', ' ').capitalize())
+        ax.legend(title=column.replace('_', ' ').capitalize(), fontsize=legend_font_size, title_fontsize=legend_font_size)
     else:
         ax.legend_.remove() if ax.legend_ else None
 
     # Add a title to the plot
     # додавање наслова графикону
     if title:
-        ax.set_title(title, fontsize=14)
+        ax.set_title(title, fontsize=15)
     else:        
-        ax.set_title(f'Учесталост сваке врсте {column.replace("_", " ").capitalize()}', fontsize=14)
+        ax.set_title(f'Учесталост сваке врсте {column.replace("_", " ").capitalize()}', fontsize=15)
 
     # Add count and percentage labels on top of each bar
     # додавање ознака броја и процента на врх сваке траке
@@ -134,19 +142,22 @@ def plot_barplot(data, column, title=None, hue_labels=None, show_legend=True, sa
     ax.yaxis.grid(False)
     ax.set_facecolor('white')
 
+    # Show the plot
+    # приказивање графикона
+    ax.set_xlabel(ax.get_xlabel(), fontsize=label_font_size)
+    ax.set_ylabel(ax.get_ylabel(), fontsize=label_font_size)
+    plt.xticks(fontsize=12)
+    plt.yticks(fontsize=12)
+
     # Save the plot as a PNG file
     # чување графикона као PNG фајла
     if save_file:
         plt.savefig(
-            os.path.join(IMAGE_PATH, f'barplot_{column}.png'),
-            bbox_inches='tight', 
+            os.path.join(IMAGE_PATH, file_name or f'barplot_{column}.png'),
+            bbox_inches='tight',
             dpi=150
         )
 
-    # Show the plot
-    # приказивање графикона
-    plt.xticks(fontsize=12)
-    plt.yticks(fontsize=12)
     plt.show()
 
 
@@ -187,7 +198,11 @@ def plot_crosstab_distribution(data, column, save_file=True, label_font_size=10,
 
     # Set the y-axis label to "count"
     # Постављање назива y-ознаке на "count"
-    ax.set_ylabel('count')
+    ax.set_ylabel('count', fontsize=12)
+
+    # Set the x-axis label font size to match the y-axis label
+    # Постављање величине фонта x-ознаке да одговара y-ознаци
+    ax.set_xlabel(ax.get_xlabel(), fontsize=12)
 
     # Row (per-category) percentages, so that even categories with a small total
     # get a meaningful percentage instead of a near-zero share of the whole dataset
@@ -216,7 +231,7 @@ def plot_crosstab_distribution(data, column, save_file=True, label_font_size=10,
             ax.annotate(
                 label, (x, y),
                 ha='center', va='bottom',
-                fontsize=label_font_size, 
+                fontsize=label_font_size,
                 linespacing=1.4
             )
 

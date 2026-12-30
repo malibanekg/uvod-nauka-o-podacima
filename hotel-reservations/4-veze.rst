@@ -97,12 +97,16 @@
 Неке кључне опсервације су наведене у наставку.
 
 - **доминантност нулте категорије** — огромна већина резервација је без деце. Детаљнијим увидом у податке може се приметити да *Room_Type 1* са 0 деце има укупно :math:`n=26.785` редова. Све остале категорије су значајно мање заступљене, што указује на доминацију резервација без деце у нашем скупу података;
+
 - **статистички небитне ћелије** — колоне 9 и 10 (9 и 10 деце) имају :math:`n=1`. То су изолована мерења и не треба их тумачити. Такође, многе ћелије у колони 3 имају :math:`n=1` до :math:`n=8`;
+
 - **значајни обрасци** (довољан :math:`n`) који су откривени топлотном мапом:
-    - *Room_Type 6* са двоје деце бележи највишу стопу отказивања међу свим комбинацијама — 46,3% (:math:`n=776`), што је значајан узорак;
-    - *Room_Type 7* без деце има најнижу стопу отказивања — свега 14,3% (:math:`n=91`);
-    - *Room_Type 1* са једним дететом показује незнатно вишу стопу отказивања (35,3%) него исти тип собе без деце (32,1%);
-    - *Room_Type 2* са двоје деце бележи стопу отказивања од 39,7% (:math:`n=179`), што је приметно више него код исте собе са 0 или једним дететом;
+  
+  - *Room_Type 6* са двоје деце бележи највишу стопу отказивања међу свим комбинацијама — 46,3% (:math:`n=776`), што је значајан узорак;
+  - *Room_Type 7* без деце има најнижу стопу отказивања — свега 14,3% (:math:`n=91`);
+  - *Room_Type 1* са једним дететом показује незнатно вишу стопу отказивања (35,3%) него исти тип собе без деце (32,1%);
+  - *Room_Type 2* са двоје деце бележи стопу отказивања од 39,7% (:math:`n=179`), што је приметно више него код исте собе са 0 или једним дететом;
+
 - **општи тренд** — резервације са двоје деце имају тенденцију ка вишој стопи отказивања у готово свим типовима соба где постоји довољан узорак.
 
 Како бисмо потврдили претпоставку о доминацији одређених категорија гостију, у наставку ћемо изоловано анализирати расподелу резервација према броју деце.
@@ -110,7 +114,7 @@
 .. _fig-children-status:
 
 .. figure:: images/booking_status_based_on_no_of_children.png
-    :width: 95%
+    :width: 100%
 
     Однос статуса резервације у односу на број деце.
 
@@ -127,14 +131,14 @@
   :linenos:
 
   # plot the violin plot for lead_time based on booking_status
-    plt.figure(figsize=(10, 6))
-    sns.violinplot(x='booking_status', y='lead_time', data=data)
-    plt.title('Lead Time based on Booking Status')
-    plt.xlabel('Booking Status')
-    plt.ylabel('Lead Time')
+  plt.figure(figsize=(10, 6))
+  sns.violinplot(x='booking_status', y='lead_time', data=data)
+  plt.title('Lead Time based on Booking Status')
+  plt.xlabel('Booking Status')
+  plt.ylabel('Lead Time')
 
-    plt.savefig('../reports/additional/lead_time_based_on_booking_status.png')
-    plt.show()
+  plt.savefig('../reports/additional/lead_time_and_booking_status.png')
+  plt.show()
 
 
 .. _fig-lead-time-booking-status:
@@ -171,8 +175,8 @@
    from scipy.stats import mannwhitneyu
 
    # Издвајање lead_time за отказане и неотказане резервације
-   lead_time_canceled = data[data['booking_status'] == 'Canceled']['lead_time']
-   lead_time_not_canceled = data[data['booking_status'] == 'Not_Canceled']['lead_time']
+   lead_time_canceled = data[data['booking_status']=='Canceled']['lead_time']
+   lead_time_not_canceled = data[data['booking_status']=='Not_Canceled']['lead_time']
 
    # Mann-Whitney U тест
    statistic, p_value = mannwhitneyu(lead_time_canceled, lead_time_not_canceled, alternative='two-sided')
@@ -186,7 +190,7 @@
        print("Резултат: Нема статистички значајне разлике")
 
    # Medijane za dodatnu interpretaciju
-   print(f"\nМедијана lead_time (Canceled): {lead_time_canceled.median():.1f} дана")
+   print(f"Медијана lead_time (Canceled):{lead_time_canceled.median():.1f} дана")
    print(f"Медијана lead_time (Not_Canceled): {lead_time_not_canceled.median():.1f} дана")
 
 Резултати *Mann-Whitney U теста* су приказани у наставку:
@@ -215,7 +219,7 @@
    # Rank-biserial correlation (мера ефекта за Mann-Whitney U)
    n1 = len(lead_time_canceled)
    n2 = len(lead_time_not_canceled)
-   rank_biserial = 1 - (2*statistic) / (n1 * n2)
+   rank_biserial = 1 - (2 * statistic) / (n1 * n2)
 
    print(f"Rank-biserial корелација: {rank_biserial:.3f}")
    print("Интерпретација величине ефекта разлике у lead_time-у између Canceled и Not_Canceled резервација:")
@@ -231,7 +235,8 @@
 .. code-block:: none
 
     Rank-biserial корелација: -0,514
-    Интерпретација величине ефекта разлике у lead_time-у између Canceled и Not_Canceled резервација:
+    Интерпретација величине ефекта разлике у lead_time-у између Canceled и 
+    Not_Canceled резервација:
     - Велики ефекат
 
 *Rank-biserial* вредност од -0,514 представља велики ефекат по уобичајеним конвенцијама, што потврђује да разлика у *lead_time* није само статистички значајна него и практично изражена — у складу са раније уоченом разликом од 83 дана у медијанама.
@@ -243,7 +248,8 @@
 
 .. code-block:: python
 
-    # Исцртавање violin дијаграма за lead_time у зависности од броја деце и статуса резервације
+    # Исцртавање violin дијаграма за lead_time у зависности од броја деце
+    # и статуса резервације
     plt.figure(figsize=(10, 6))
     sns.violinplot(x='no_of_children', y='lead_time', hue='booking_status', data=data)
     plt.title('Статус резервације у односу на Lead Time и број деце')

@@ -48,6 +48,7 @@ extensions = [
 ]
 
 bibtex_bibfiles = ['refs.bib']
+bibtex_default_style = 'unsrt'
 
 rst_prolog = """
 .. |arrow| unicode:: U+2192 .. RIGHTWARDS ARROW
@@ -204,7 +205,10 @@ latex_elements = {
 
 \usepackage[figurename=Слика\,,tablename=Табела\,,labelsep=colon]{caption}
 
-\usepackage[left=2cm,right=2cm,top=3cm,bottom=3cm]{geometry}
+% PDF regular page size (176mm x 250mm)
+% \usepackage[left=2cm,right=2cm,top=3cm,bottom=3cm]{geometry}
+% PDF page for B5 printing paper (170mm x 240mm), change margin sizes as needed
+\usepackage[twoside,paperwidth=170mm,paperheight=240mm,inner=1.9cm,outer=1.5cm,top=2.5cm,bottom=2.5cm]{geometry}
 ''',
     'preamble': r'''
 \usepackage{etoolbox}
@@ -276,17 +280,59 @@ latex_elements = {
 % Admonition boksovi dobijaju dve različite boje umesto jedinstvene sive:
 % "teorija" (generički .. admonition:: bez posebnog preusmeravanja) ide
 % kroz LaTeX "note" tip, a "zadatak" je preusmeren (videti setup() niže,
-% _patch_latex_admonition_colors) na "warning" tip — koristimo ga ISKLJUČИВО
+% _patch_latex_admonition_colors) na "warning" tip — koristimo ga ISKLJUČIVО
 % zbog njegovog LaTeX stila (prelom sadržaja preko više strana), bez ikakvog
 % "Упозорење:" teksta, jer se naslov generičkog admonition-a nikad ne
 % prefiksuje automatski (to važi samo za prave .. warning:: direktive).
 \sphinxsetup{
   VerbatimColor={rgb}{1,1,1},
+  % Originalne (plave) boje za "teorija" admonition — za deljeni PDF (HTML stil).
   noteBorderColor={HTML}{2980B9},
   noteBgColor={HTML}{EAF4FB},
+  % Nežna siva varijanta "teorija" admonition-a — privremeno aktivna, za štampariju.
+  % noteBorderColor={HTML}{999999},
+  % noteBgColor={HTML}{F2F2F2},
   warningBorderColor={HTML}{7E84F7},
-  warningBgColor={HTML}{E5E5FF}
+  warningBgColor={HTML}{E5E5FF},
+  % comment lines below for the PDF colors (titles, links, etc.) to be the same as in HTML
+  InnerLinkColor={rgb}{0,0,0},
+  OuterLinkColor={rgb}{0,0,0},
+  TitleColor={rgb}{0,0,0}
 }
+
+% Prilagođena naslovna strana, po uzoru na dizajn drugog PMF udžbenika
+% (institucija gore, naslov u boji na sredini, autor i grad/godina pri dnu).
+\usepackage{xcolor}
+% \definecolor{sphinxtitlemaroon}{HTML}{8B1A1A}
+\definecolor{sphinxtitlemaroon}{HTML}{0472BA}
+\makeatletter
+\renewcommand{\sphinxmaketitle}{%
+  \begin{titlepage}%
+  \thispagestyle{empty}
+  \begin{center}
+  \vspace*{1.5cm}
+  {\fontsize{14}{16.8}\selectfont Природно-математички факултет\\
+  Универзитет у Крагујевцу\par}
+
+  \vspace{3.5cm}
+
+  {\color{sphinxtitlemaroon}\bfseries\fontsize{30}{36}\selectfont Увод у науку о подацима}
+
+  \vspace{3cm}
+
+  {\fontsize{18}{21.6}\selectfont Бранко Арсић}
+
+  \vfill
+
+  Крагујевац, 2026.
+  \end{center}
+  \noindent\rule{\linewidth}{0.5pt}
+  \end{titlepage}%
+  \clearpage
+  \ifdefined\sphinxbackoftitlepage\sphinxbackoftitlepage\fi
+  \if@openright\cleardoublepage\else\clearpage\fi
+}
+\makeatother
 ''',
     'fncychap': r'\usepackage[Bjornstrup]{fncychap}',
     'printindex': r'\footnotesize\raggedright\printindex',
@@ -302,40 +348,55 @@ latex_elements = {
         \clearpage
         \thispagestyle{empty}
 
-        \begin{center}
+        \renewcommand{\arraystretch}{1.2}
         
-        Бранко Арсић
+        \begin{flushleft}
 
-        \textbf{Увод у науку о подацима}
+        \textbf{\Large УВОД У НАУКУ О ПОДАЦИМА}
 
-        \vspace{2cm}
+        \vspace{0.4cm}
 
-        \textit{Рецензенти} \\
-        ванредни проф. Вишња Симић \\
-        ванредни проф. Младен Николић \\
-        доцент Богдан Пирковић
+        \begin{tabular}{@{}p{2.8cm}@{}p{11.5cm}@{}}
+        Аутор: & \textbf{др Бранко Арсић},\\
+         & доцент Природно-математичког факултета \\
+         & Универзитета у Крагујевцу \\[0.22cm]
+        Рецензенти: & \textbf{др Вишња Симић}, \\
+         & ванредни професор Природно-математичког факултета \\
+         & Универзитета у Крагујевцу \\[0.17cm]
+         & \textbf{др Младен Николић}, \\
+         & ванредни професор Математичког факултета \\
+         & Универзитета у Београду \\[0.17cm]
+         & \textbf{др Богдан Пирковић}, \\
+         & доцент Природно-математичког факултета \\
+         & Универзитета у Крагујевцу \\[0.22cm]
+        Издавач: & Природно-математички факултет Универзитета у Крагујевцу \\
+            & www.pmf.kg.ac.rs \\[0.22cm]
+        За издавача: & \textbf{Проф. др Милан Станковић}, декан \\[0.22cm]
+        Слог: & др Бранко Арсић \\[0.22cm]
+        Штампа: & Предузеће за графичку, издавачку и трговинску делатност Донат Граф ДОO, Београд \\[0.22cm]
+        Тираж: & 70 примерака \\
+        \end{tabular}
 
-        \vspace{2cm}
+        \noindent\rule{\linewidth}{0.5pt}
+        
+        {\scriptsize\ttfamily\noindent
+        CIP - Каталогизација у публикацији Народна библиотека Србије, Београд\\[0.2cm]
+        004.6(075.8)\\[0.2cm]
+        \textbf{АРСИЋ, Бранко, 1984-}\\
+        ~~Увод у науку о подацима / Бранко Арсић. - Крагујевац : Природно-математички факултет Универзитета, 2026 (Београд : Донат Граф). - 266 стр. : илустр. ; 24 cm\\[0.2cm]
+        Тираж 70. - Библиографија: стр. 263-265.\\[0.2cm]
+        ISBN 978-86-6009-135-4\\[0.2cm]
+        а) Подаци (рачунарство)\\[0.2cm]
+        COBISS.SR-ID 207686665\par
+        }
 
-        \textit{Издавач} \\
-        Природно-математички факултет Крагујевац  \\
-        Радоја Домановића 12 \\
-        Крагујевац
+        \noindent\rule{\linewidth}{0.5pt}
 
-        \vspace{2cm}
+        \textbf{ISBN 978-86-6009-135-4}
 
-        \textit{Штампа} \\
-        ГРАФИКА ГАЛЕБ ДОО, НИШ
+        \end{flushleft}
 
-        \vspace{2cm}
-
-        \textit{Тираж} \\
-        70 примерака
-
-        \vspace{2cm}
-
-        ISBN-XXXX-XXXX-XXXXXX
-        \end{center}
+        \renewcommand{\arraystretch}{1}
 
      }\sphinxmaketitle
     ''',
@@ -354,32 +415,25 @@ latex_elements = {
 http://www.pmf.kg.ac.rs \\
 Крагујевац
 
-\vspace{9cm}
-\noindent\rule{14cm}{0.5pt}\\
-
-\begin{Verbatim}[fontsize=\scriptsize]
-CIP - Каталогизација у публикацији
-Народна библиотека Србије, Београд
-
-004.032.26:[539:519.673(075.8)(076)
-
-АРСИЋ, Бранко, 1984-
-    Увод у науку о подацима / Бранко Арсић. - 
-    Крагујевац : Природно-математички факултет, 2023 
-    (Ниш : Графика Галеб). - II, XXX стр. : илустр. ; 25 cm
-
-Тираж 70. - Библиографија: стр. XXX-XXX и уз текст.
-
-ISBN XXX-XX-XXXX-XXX-X
-
-а) Увод у науку о подацима -- основна наставна литература -- уџбеник
-
-COBISS.SR-ID XXXXX
-\end{Verbatim}
-
-\noindent\rule{14cm}{0.5pt}\\
-
 \end{center}
+
+\vspace{9cm}
+
+\noindent\rule{\linewidth}{0.5pt}
+        
+{\scriptsize\ttfamily\noindent
+CIP - Каталогизација у публикацији Народна библиотека Србије, Београд\\[0.2cm]
+004.6(075.8)\\[0.2cm]
+\textbf{АРСИЋ, Бранко, 1984-}\\
+\hphantom{xx}Увод у науку о подацима / Бранко Арсић. - Крагујевац : Природно-математички факултет Универзитета, 2026 (Београд : Донат Граф). - 266 стр. : илустр. ; 24 cm\\[0.2cm]
+Тираж 70. - Библиографија: стр. 263-265.\\[0.2cm]
+ISBN 978-86-6009-135-4\\[0.2cm]
+а) Подаци (рачунарство)\\[0.2cm]
+COBISS.SR-ID 207686665\par
+}
+
+\noindent\rule{\linewidth}{0.5pt}
+
     ''',
 
 }
