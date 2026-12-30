@@ -15481,7 +15481,6 @@ no_of_adults,no_of_weekend_nights,no_of_week_nights,type_of_meal_plan,room_type_
 1,0,1-2,Meal Plan 1,Room_Type 1,7,2018,3,15,Corporate,79.0,0,0,0
 1,0,1-2,Meal Plan 1,Room_Type 1,7,2018,11,9,Corporate,67.0,0,0,0
 3,1,1-2,Meal Plan 1,Room_Type 4,95,2018,11,26,Online,126.0,1,0,1
-2,2,3-5,Meal Plan 1,Other,8,2017,8,13,Online,76.5,1,1,1
 2,2,0,Meal Plan 1,Room_Type 1,11,2018,6,26,Online,116.0,1,0,0
 2,2,3-5,Meal Plan 1,Room_Type 1,6,2017,8,12,Online,90.0,0,0,1
 1,1,1-2,Meal Plan 1,Room_Type 1,32,2018,7,4,Corporate,67.0,0,0,0
@@ -18064,7 +18063,6 @@ no_of_adults,no_of_weekend_nights,no_of_week_nights,type_of_meal_plan,room_type_
 2,2,1-2,Meal Plan 1,Other,198,2018,7,30,Offline,136.5,1,1,1
 1,1,1-2,Not Selected,Room_Type 1,131,2018,10,10,Online,103.05,0,0,1
 1,0,1-2,Not Selected,Room_Type 1,1,2018,5,24,Online,129.0,0,0,0
-2,0,1-2,Meal Plan 1,Room_Type 4,37,2018,1,12,Online,84.45,0,1,1
 2,1,1-2,Not Selected,Room_Type 1,8,2018,7,16,Online,139.0,1,0,0
 2,0,1-2,Meal Plan 1,Room_Type 1,127,2018,10,8,Online,91.48,0,0,1
 1,0,1-2,Meal Plan 1,Room_Type 1,2,2018,1,29,Online,80.0,0,0,0
