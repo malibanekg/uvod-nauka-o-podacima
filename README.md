@@ -24,7 +24,7 @@ sphinx-build -b epub -D extensions=sphinx.ext.imgmath,sphinxcontrib.bibtex -D im
 
 ## Питања и предлози
 
-Уколико имате било каквих питања или предлога, можете их поставити у [Issues](https://github.com/malibanekg/obrada-podataka-skripta/issues) одељку овог репозиторијума.
+Уколико имате било каквих питања или предлога, можете их поставити у [Issues](https://github.com/malibanekg/uvod-nauka-o-podacima/issues) одељку овог репозиторијума.
 
 ## Ауторска права [![CC BY-SA 4.0][cc-by-sa-shield]][cc-by-sa]
 
