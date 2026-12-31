@@ -460,7 +460,7 @@ latex_use_modindex = True
 # Grouping the document tree into LaTeX files. List of tuples
 # (source start file, target name, title,
 #  author, documentclass [howto, manual, or own class]).
-latex_documents = [(master_doc, 'obrada-podataka-skripta.tex', 'Увод у науку о подацима', 'Бранко Арсић', 'manual', True)]
+latex_documents = [(master_doc, 'uvod-nauka-o-podacima.tex', 'Увод у науку о подацима', 'Бранко Арсић', 'manual', True)]
 
 # -- Options for manual page output ------------------------------------------
 
